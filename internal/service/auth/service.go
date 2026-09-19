@@ -6,10 +6,14 @@ import (
 	"fmt"
 	"uuid"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/Roma12344321/smart-notes/internal/domain"
 	"github.com/Roma12344321/smart-notes/internal/jwt"
+	"github.com/Roma12344321/smart-notes/internal/tracing"
 )
 
 var ErrInvalidCredentials = errors.New("invalid credentials")
@@ -29,31 +33,45 @@ func New(storage Storage) *Service {
 }
 
 func (s *Service) Login(ctx context.Context, username, password string) (string, error) {
+	ctx, span := otel.Tracer("auth.Service").Start(
+		ctx,
+		"Login",
+		trace.WithAttributes(attribute.String("username", username)),
+	)
+	defer span.End()
+
 	user, err := s.storage.GetByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
-			return "", ErrInvalidCredentials
+			return "", tracing.AddErrorToSpan(span, ErrInvalidCredentials)
 		}
 
-		return "", fmt.Errorf("storage.GetByUsername %w", err)
+		return "", tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetByUsername %w", err))
 	}
 
 	if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return "", ErrInvalidCredentials
+		return "", tracing.AddErrorToSpan(span, ErrInvalidCredentials)
 	}
 
 	token, err := s.jwtManager.GenerateToken(user)
 	if err != nil {
-		return "", fmt.Errorf("generate token: %w", err)
+		return "", tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
 	}
 
 	return token, nil
 }
 
 func (s *Service) Registration(ctx context.Context, username, password string) error {
+	ctx, span := otel.Tracer("auth.Service").Start(
+		ctx,
+		"Registration",
+		trace.WithAttributes(attribute.String("username", username)),
+	)
+	defer span.End()
+
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return fmt.Errorf("bcrypt.GenerateFromPassword: %w", err)
+		return tracing.AddErrorToSpan(span, fmt.Errorf("bcrypt.GenerateFromPassword: %w", err))
 	}
 
 	err = s.storage.CreateUser(ctx, domain.User{
@@ -63,7 +81,7 @@ func (s *Service) Registration(ctx context.Context, username, password string) e
 		Role:     domain.RoleUser,
 	})
 	if err != nil {
-		return fmt.Errorf("storage.CreateUser: %w", err)
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateUser: %w", err))
 	}
 
 	return nil
