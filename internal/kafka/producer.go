@@ -1,0 +1,96 @@
+package kafka
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/IBM/sarama"
+	"github.com/Roma12344321/smart-notes/internal/config"
+	"github.com/Roma12344321/smart-notes/internal/tracing"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
+)
+
+type Producer struct {
+	syncProducer sarama.SyncProducer
+	propagator   propagation.TextMapPropagator
+}
+
+func NewProducer(cfg *config.Config) (*Producer, error) {
+	saramaConfig := sarama.NewConfig()
+
+	saramaConfig.ClientID = cfg.Producer.ClientID
+
+	saramaConfig.Producer.Return.Successes = true
+	saramaConfig.Producer.RequiredAcks = sarama.WaitForAll
+
+	saramaConfig.Producer.Idempotent = true
+	saramaConfig.Net.MaxOpenRequests = 1
+
+	saramaConfig.Producer.Retry.Max = cfg.Producer.MaxRetries
+
+	saramaConfig.Producer.Retry.Backoff = 250 * time.Millisecond
+
+	syncProducer, err := sarama.NewSyncProducer(cfg.Producer.Brokers, saramaConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to init sarama producer: %w", err)
+	}
+
+	return &Producer{
+		syncProducer: syncProducer,
+		propagator:   otel.GetTextMapPropagator(),
+	}, nil
+}
+
+func (p *Producer) Publish(ctx context.Context, topic string, key string, data any, serializer Serializer) error {
+	ctx, span := otel.Tracer("kafka-producer").Start(
+		ctx,
+		fmt.Sprintf("%s publish", topic),
+		trace.WithSpanKind(trace.SpanKindProducer),
+	)
+	defer span.End()
+
+	span.SetAttributes(
+		attribute.String("messaging.system", "kafka"),
+		attribute.String("messaging.destination.name", topic),
+		attribute.String("messaging.operation", "publish"),
+	)
+
+	payload, err := serializer.Encode(data)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("serialize message: %w", err))
+	}
+
+	msg := &sarama.ProducerMessage{
+		Topic: topic,
+		Value: sarama.ByteEncoder(payload),
+	}
+	if key != "" {
+		msg.Key = sarama.StringEncoder(key)
+		span.SetAttributes(attribute.String("messaging.kafka.message_key", key))
+	}
+
+	carrier := &RecordHeadersCarrier{Headers: &msg.Headers}
+	p.propagator.Inject(ctx, carrier)
+
+	partition, offset, err := p.syncProducer.SendMessage(msg)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("send message to kafka: %w", err))
+	}
+
+	span.SetAttributes(
+		attribute.Int64("messaging.kafka.partition", int64(partition)),
+		attribute.Int64("messaging.kafka.offset", offset),
+	)
+	span.SetStatus(codes.Ok, "message sent")
+
+	return nil
+}
+
+func (p *Producer) Close() error {
+	return p.syncProducer.Close()
+}
