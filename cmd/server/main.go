@@ -36,6 +36,7 @@ func main() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")
 	}
+	defer tracer.Shutdown(context.Background())
 
 	connMng, err := connManager.New(cfg)
 	if err != nil {
@@ -92,23 +93,6 @@ func main() {
 
 	if err = errG.Wait(); err != nil {
 		logger.Fatal().Err(err).Msg("error during server execution")
-	}
-
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer shutdownCancel()
-
-	shutdownErrG, shutdownErrGCtx := errgroup.WithContext(shutdownCtx)
-
-	shutdownErrG.Go(func() error {
-		if err := tracer.Shutdown(shutdownErrGCtx); err != nil {
-			return fmt.Errorf("shutdown tracer error: %w", err)
-		}
-
-		return nil
-	})
-
-	if err = shutdownErrG.Wait(); err != nil {
-		logger.Fatal().Err(err).Msg("shutdownErrG.Wait")
 	}
 
 	logger.Info().Msg("all services stopped gracefully")
