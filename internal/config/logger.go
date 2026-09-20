@@ -28,14 +28,14 @@ func (h ContextHook) Run(e *zerolog.Event, _ zerolog.Level, _ string) {
 	}
 }
 
-func Logger(cfg *Config) zerolog.Logger {
+func InitLogger(cfg Logger) zerolog.Logger {
 	level := zerolog.InfoLevel
-	if newLevel, err := zerolog.ParseLevel(cfg.Logger.LogLevel); err == nil {
+	if newLevel, err := zerolog.ParseLevel(cfg.LogLevel); err == nil {
 		level = newLevel
 	}
 
 	var out io.Writer = os.Stdout
-	if cfg.Logger.LogFormat != formatJSON {
+	if cfg.LogFormat != formatJSON {
 		out = zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.StampMicro}
 	}
 	//nolint: reassign

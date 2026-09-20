@@ -32,7 +32,7 @@ func main() {
 		panic(err)
 	}
 
-	logger := config.Logger(cfg)
+	logger := config.InitLogger(cfg.Logger)
 	tracer, err := tracing.InitTracer(ctx, cfg)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")

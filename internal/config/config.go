@@ -7,10 +7,7 @@ import (
 )
 
 type Config struct {
-	Logger struct {
-		LogLevel  string `envconfig:"LOGGER_LEVEL" default:"debug"`
-		LogFormat string `envconfig:"LOGGER_FORMAT" default:"console"`
-	}
+	Logger  Logger
 	Tracing struct {
 		OtelEndpoint string `envconfig:"OTEL_ENDPOINT" default:"localhost:4318"`
 		ServiceName  string `envconfig:"OTEL_SERVICE_NAME" default:"smart-notes"`
@@ -34,6 +31,11 @@ type Config struct {
 	Postgres Postgres
 }
 
+type Logger struct {
+	LogLevel  string `envconfig:"LOGGER_LEVEL" default:"debug"`
+	LogFormat string `envconfig:"LOGGER_FORMAT" default:"console"`
+}
+
 type Postgres struct {
 	Host     string `envconfig:"POSTGRES_HOST" required:"true"`
 	Port     int    `envconfig:"POSTGRES_PORT" required:"true"`
@@ -44,6 +46,21 @@ type Postgres struct {
 
 func Parse() (*Config, error) {
 	cfg := &Config{}
+	err := envconfig.Process("", cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
+}
+
+type MigrationConfig struct {
+	Postgres Postgres
+	Logger   Logger
+}
+
+func ParseMigrationConfig() (*MigrationConfig, error) {
+	cfg := &MigrationConfig{}
 	err := envconfig.Process("", cfg)
 	if err != nil {
 		return nil, err
