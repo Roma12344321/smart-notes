@@ -7,7 +7,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/Roma12344321/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
 const tokenLifetime = 24 * time.Hour

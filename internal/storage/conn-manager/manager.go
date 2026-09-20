@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Roma12344321/smart-notes/internal/config"
-	"github.com/Roma12344321/smart-notes/internal/stats"
+	"github.com/800-lbs/smart-notes/internal/config"
+	"github.com/800-lbs/smart-notes/internal/stats"
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"

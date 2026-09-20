@@ -11,13 +11,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Roma12344321/smart-notes/internal/tracing"
 	"github.com/labstack/echo-contrib/v5/echoprometheus"
+	echootel "github.com/labstack/echo-opentelemetry"
 	"github.com/labstack/echo/v5"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/Roma12344321/smart-notes/internal/config"
-	connManager "github.com/Roma12344321/smart-notes/internal/storage/conn-manager"
+	"github.com/800-lbs/smart-notes/internal/config"
+	connManager "github.com/800-lbs/smart-notes/internal/storage/conn-manager"
+	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
 const shutdownTimeout = 15 * time.Second
@@ -45,8 +46,8 @@ func main() {
 	defer connMng.Close()
 
 	appServer := echo.New()
+	appServer.Use(echootel.NewMiddleware("smart-notes"))
 	appServer.Use(echoprometheus.NewMiddleware("smart_notes"))
-	// e.Use(otelecho.Middleware("smart_notes"))
 	appServer.GET("/", func(c *echo.Context) error {
 		if rand.Int()%2 == 0 {
 			return c.String(http.StatusInternalServerError, "Hello, World!")
@@ -92,7 +93,7 @@ func main() {
 	})
 
 	if err = errG.Wait(); err != nil {
-		logger.Fatal().Err(err).Msg("error during server execution")
+		logger.Error().Err(err).Msg("error during server execution")
 	}
 
 	logger.Info().Msg("all services stopped gracefully")

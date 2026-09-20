@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/800-lbs/smart-notes/internal/config"
+	"github.com/800-lbs/smart-notes/internal/tracing"
 	"github.com/IBM/sarama"
-	"github.com/Roma12344321/smart-notes/internal/config"
-	"github.com/Roma12344321/smart-notes/internal/tracing"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"

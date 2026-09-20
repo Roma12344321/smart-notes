@@ -7,7 +7,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Roma12344321/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
 func TestManagerGenerateToken(t *testing.T) {

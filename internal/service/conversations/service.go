@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"uuid"
 
-	"github.com/Roma12344321/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
 type Service struct {

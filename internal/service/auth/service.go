@@ -11,9 +11,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/Roma12344321/smart-notes/internal/domain"
-	"github.com/Roma12344321/smart-notes/internal/jwt"
-	"github.com/Roma12344321/smart-notes/internal/tracing"
+	"github.com/800-lbs/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/jwt"
+	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
 var ErrInvalidCredentials = errors.New("invalid credentials")
