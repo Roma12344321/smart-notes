@@ -52,7 +52,7 @@ func main() {
 		if rand.Int()%2 == 0 {
 			return c.String(http.StatusInternalServerError, "Hello, World!")
 		}
-		return c.String(http.StatusOK, "smart_notes")
+		return c.String(http.StatusOK, "KIRCHIK SOSI")
 	})
 
 	metricsServer := echo.New()
