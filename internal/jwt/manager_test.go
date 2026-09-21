@@ -23,6 +23,7 @@ func TestManagerGenerateToken(t *testing.T) {
 			user: domain.User{
 				ID:       uuid.NewV7(),
 				Username: "test",
+				Email:    "test@example.com",
 				Password: "test",
 			},
 		},
@@ -52,6 +53,7 @@ func TestManagerParseToken(t *testing.T) {
 			user: domain.User{
 				ID:       uid,
 				Username: "test",
+				Email:    "test@example.com",
 				Password: "test",
 				Role:     domain.RoleUser,
 			},
@@ -59,6 +61,7 @@ func TestManagerParseToken(t *testing.T) {
 				UserID:           uid.String(),
 				Username:         "test",
 				Role:             string(domain.RoleUser),
+				Email:            "test@example.com",
 				RegisteredClaims: jwt.RegisteredClaims{Subject: uid.String()},
 			},
 		},
@@ -76,6 +79,7 @@ func TestManagerParseToken(t *testing.T) {
 			require.Equal(t, tt.want.Subject, got.Subject)
 			require.Equal(t, tt.want.UserID, got.UserID)
 			require.Equal(t, tt.want.Username, got.Username)
+			require.Equal(t, tt.want.Email, got.Email)
 			require.Equal(t, tt.want.Role, got.Role)
 		})
 	}

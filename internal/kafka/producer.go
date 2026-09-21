@@ -49,7 +49,7 @@ func NewProducer(cfg *config.Config) (*Producer, error) {
 func (p *Producer) Publish(ctx context.Context, topic string, key string, data any, serializer Serializer) error {
 	ctx, span := otel.Tracer("kafka-producer").Start(
 		ctx,
-		fmt.Sprintf("%s publish", topic),
+		fmt.Sprintf("%s_publish", topic),
 		trace.WithSpanKind(trace.SpanKindProducer),
 	)
 	defer span.End()

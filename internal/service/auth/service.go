@@ -61,7 +61,7 @@ func (s *Service) Login(ctx context.Context, username, password string) (string,
 	return token, nil
 }
 
-func (s *Service) Registration(ctx context.Context, username, password string) error {
+func (s *Service) Registration(ctx context.Context, username, email, password string) error {
 	ctx, span := otel.Tracer("auth.Service").Start(
 		ctx,
 		"Registration",
@@ -74,9 +74,13 @@ func (s *Service) Registration(ctx context.Context, username, password string) e
 		return tracing.AddErrorToSpan(span, fmt.Errorf("bcrypt.GenerateFromPassword: %w", err))
 	}
 
+	userID := uuid.NewV7()
+	span.SetAttributes(attribute.Stringer("userID", userID))
+
 	err = s.storage.CreateUser(ctx, domain.User{
-		ID:       uuid.NewV7(),
+		ID:       userID,
 		Username: username,
+		Email:    email,
 		Password: string(passwordHash),
 		Role:     domain.RoleUser,
 	})
