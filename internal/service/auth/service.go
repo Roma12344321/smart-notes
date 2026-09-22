@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"go.opentelemetry.io/otel"
@@ -78,11 +79,12 @@ func (s *Service) Registration(ctx context.Context, username, email, password st
 	span.SetAttributes(attribute.Stringer("userID", userID))
 
 	err = s.storage.CreateUser(ctx, domain.User{
-		ID:       userID,
-		Username: username,
-		Email:    email,
-		Password: string(passwordHash),
-		Role:     domain.RoleUser,
+		ID:        userID,
+		Username:  username,
+		Email:     email,
+		Password:  string(passwordHash),
+		Role:      domain.RoleUser,
+		CreatedAt: time.Now(),
 	})
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateUser: %w", err))

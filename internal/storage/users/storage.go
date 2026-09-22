@@ -37,8 +37,8 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 
 	var user domain.User
 	err := s.connManager.GetConn().
-		QueryRow(ctx, "SELECT id, username, email, password, role FROM users WHERE username = $1", username).
-		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role)
+		QueryRow(ctx, "SELECT id, username, email, password, role, created_at FROM users WHERE username = $1 AND deleted_at IS NOT NULL", username).
+		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.User{}, tracing.AddErrorToSpan(span, domain.ErrUserNotFound)
@@ -61,8 +61,8 @@ func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 	defer span.End()
 
 	cmd, err := s.connManager.GetConn().
-		Exec(ctx, "INSERT INTO users(id ,username, email, password, role) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
-			user.ID, user.Username, user.Email, user.Password, user.Role)
+		Exec(ctx, "INSERT INTO users(id ,username, email, password, role, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+			user.ID, user.Username, user.Email, user.Password, user.Role, user.CreatedAt)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("CreateUser: %w", err))
 	}
