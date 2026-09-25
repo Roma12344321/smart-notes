@@ -5,19 +5,25 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/800-lbs/smart-notes/internal/config"
-	"github.com/800-lbs/smart-notes/internal/tracing"
 	"github.com/IBM/sarama"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/800-lbs/smart-notes/internal/config"
+	"github.com/800-lbs/smart-notes/internal/tracing"
 )
+
+type Serializer interface {
+	Encode(data any) ([]byte, error)
+}
 
 type Producer struct {
 	syncProducer sarama.SyncProducer
 	propagator   propagation.TextMapPropagator
+	serializer   Serializer
 }
 
 func NewProducer(cfg *config.Config) (*Producer, error) {
@@ -46,7 +52,7 @@ func NewProducer(cfg *config.Config) (*Producer, error) {
 	}, nil
 }
 
-func (p *Producer) Publish(ctx context.Context, topic string, key string, data any, serializer Serializer) error {
+func (p *Producer) Publish(ctx context.Context, topic string, key string, data any) error {
 	ctx, span := otel.Tracer("kafka-producer").Start(
 		ctx,
 		fmt.Sprintf("%s_publish", topic),
@@ -60,7 +66,7 @@ func (p *Producer) Publish(ctx context.Context, topic string, key string, data a
 		attribute.String("messaging.operation", "publish"),
 	)
 
-	payload, err := serializer.Encode(data)
+	payload, err := p.serializer.Encode(data)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("serialize message: %w", err))
 	}

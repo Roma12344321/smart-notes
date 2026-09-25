@@ -6,10 +6,6 @@ import (
 	"github.com/hamba/avro/v2"
 )
 
-type Serializer interface {
-	Encode(data any) ([]byte, error)
-}
-
 type AvroSerializer struct {
 	schema avro.Schema
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,13 +11,13 @@ import (
 	"time"
 
 	"github.com/labstack/echo-contrib/v5/echoprometheus"
-	echootel "github.com/labstack/echo-opentelemetry"
 	"github.com/labstack/echo/v5"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/800-lbs/smart-notes/internal/config"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/conn-manager"
 	"github.com/800-lbs/smart-notes/internal/tracing"
+	server "github.com/800-lbs/smart-notes/internal/transport/http"
 )
 
 const shutdownTimeout = 15 * time.Second
@@ -45,31 +44,16 @@ func main() {
 	}
 	defer connMng.Close()
 
-	appServer := echo.New()
-	appServer.Use(echootel.NewMiddleware("smart-notes"))
-	appServer.Use(echoprometheus.NewMiddleware("smart_notes"))
-	appServer.GET("/", func(c *echo.Context) error {
-		if rand.Int()%2 == 0 {
-			return c.String(http.StatusInternalServerError, "Hello, World!")
-		}
-		return c.String(http.StatusOK, "KIRCHIK SOSI")
-	})
-
+	srv := server.New()
 	metricsServer := echo.New()
 	metricsServer.GET("/metrics", echoprometheus.NewHandler())
 
 	errG, gCtx := errgroup.WithContext(ctx)
 
 	errG.Go(func() error {
-		sc := echo.StartConfig{
-			Address:         cfg.Server.ServerBind,
-			GracefulTimeout: shutdownTimeout,
-			HideBanner:      true,
-			HidePort:        true,
-		}
-
 		logger.Info().Msg(fmt.Sprintf("Starting server at %s", cfg.Server.ServerBind))
-		if err := sc.Start(gCtx, appServer); err != nil && !errors.Is(err, http.ErrServerClosed) {
+
+		if err := srv.Start(gCtx, cfg.Server.ServerBind, "smart_notes", shutdownTimeout); err != nil {
 			return fmt.Errorf("server error: %w", err)
 		}
 
@@ -85,6 +69,7 @@ func main() {
 		}
 
 		logger.Info().Msg(fmt.Sprintf("Starting metrics server at %s", cfg.Server.MetricsBind))
+
 		if err := sc.Start(gCtx, metricsServer); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("metrics server error: %w", err)
 		}
