@@ -1,6 +1,9 @@
-.PHONY: migrate-up migrate-down migrate-version migrate-create
+.PHONY: migrate-up migrate-down migrate-version migrate-create swagger
 
 MIGRATE_NAME ?= new_migration
+
+swagger:
+	swag init -g internal/transport/http/server.go
 
 migrate-create:
 	migrate create -ext sql -dir migrations -seq $(MIGRATE_NAME)
