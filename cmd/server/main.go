@@ -15,9 +15,13 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/800-lbs/smart-notes/internal/config"
+	authService "github.com/800-lbs/smart-notes/internal/service/auth"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/conn-manager"
+	"github.com/800-lbs/smart-notes/internal/storage/users"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	server "github.com/800-lbs/smart-notes/internal/transport/http"
+	authHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
+	"github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 )
 
 const shutdownTimeout = 15 * time.Second
@@ -44,7 +48,18 @@ func main() {
 	}
 	defer connMng.Close()
 
-	srv := server.New()
+	usersStorage := users.New(connMng)
+
+	authSvc := authService.New(usersStorage)
+
+	authHndlr := authHandler.New(authSvc)
+
+	requestDump := middleware.NewRequestDump(logger)
+
+	srv := server.New(requestDump).
+		WithAuthHandler(authHndlr).
+		WithSwagger()
+
 	metricsServer := echo.New()
 	metricsServer.GET("/metrics", echoprometheus.NewHandler())
 

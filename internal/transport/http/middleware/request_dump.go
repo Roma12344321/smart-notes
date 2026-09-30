@@ -1,0 +1,116 @@
+package middleware
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"time"
+
+	"github.com/labstack/echo/v5"
+	"github.com/rs/zerolog"
+
+	"github.com/800-lbs/smart-notes/internal/transport/http/common"
+)
+
+const maxBodyDumpSize = 1024 * 1024 // 1 MB
+
+type RequestDump struct {
+	logger zerolog.Logger
+}
+
+func NewRequestDump(logger zerolog.Logger) *RequestDump {
+	return &RequestDump{logger: logger.With().Str("component", "request_dump").Logger()}
+}
+
+func (m *RequestDump) Middleware() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			start := time.Now()
+
+			var rawBody []byte
+			if c.Request().Body != nil {
+				rawBody, _ = io.ReadAll(io.LimitReader(c.Request().Body, maxBodyDumpSize))
+				c.Request().Body = io.NopCloser(bytes.NewReader(rawBody))
+			}
+
+			err := next(c)
+			if err == nil {
+				return nil
+			}
+
+			var he *echo.HTTPError
+			if !errors.As(err, &he) {
+				return err
+			}
+
+			latency := time.Since(start)
+			reqCtx := c.Request().Context()
+
+			internalErr := he.Unwrap()
+			if internalErr == nil {
+				internalErr = he
+			}
+
+			queryParams := c.QueryParams()
+
+			pathParams := make(map[string]string)
+			for _, p := range c.PathValues() {
+				pathParams[p.Name] = p.Value
+			}
+
+			var formParams map[string][]string
+			if form, formErr := c.FormValues(); formErr == nil && len(form) > 0 {
+				formParams = form
+			}
+
+			requestID := c.Response().Header().Get(echo.HeaderXRequestID)
+			if requestID == "" {
+				requestID = c.Request().Header.Get(echo.HeaderXRequestID)
+			}
+
+			logEvent := m.logger.Error().
+				Ctx(reqCtx).
+				Err(internalErr).
+				Str("method", c.Request().Method).
+				Str("path", c.Request().URL.Path).
+				Int("status", he.Code).
+				Str("ip", c.RealIP()).
+				Str("latency", latency.String()).
+				Str("user_agent", c.Request().UserAgent()).
+				Str("x-request-id", requestID)
+
+			if len(queryParams) > 0 {
+				logEvent = logEvent.Any("query_params", queryParams)
+			}
+			if len(pathParams) > 0 {
+				logEvent = logEvent.Any("path_params", pathParams)
+			}
+			if len(formParams) > 0 {
+				logEvent = logEvent.Any("form_params", formParams)
+			}
+			if len(rawBody) > 0 {
+				logEvent = logEvent.Str("request_body", compactBody(rawBody))
+			}
+
+			logEvent.Msg("HTTP request failed")
+
+			return c.JSON(he.Code, common.Response{
+				Error:     true,
+				ErrorText: he.Message,
+			})
+		}
+	}
+}
+
+func compactBody(buf []byte) string {
+	if len(buf) == 0 {
+		return ""
+	}
+	compactBuffer := new(bytes.Buffer)
+	if err := json.Compact(compactBuffer, buf); err == nil {
+		return compactBuffer.String()
+	}
+
+	return string(buf)
+}

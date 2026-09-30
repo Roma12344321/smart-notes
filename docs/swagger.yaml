@@ -1,0 +1,119 @@
+basePath: /
+definitions:
+  auth.LoginResponse:
+    properties:
+      token:
+        type: string
+    type: object
+  common.Response:
+    properties:
+      data: {}
+      error:
+        type: boolean
+      errorText:
+        type: string
+    type: object
+host: localhost:9090
+info:
+  contact: {}
+  description: Сервис заметок и аутентификации.
+  title: Smart Notes API
+  version: "1.0"
+paths:
+  /api/v1/auth/login:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Аутентификация по логину и паролю
+      parameters:
+      - description: Имя пользователя
+        example: johndoe
+        in: formData
+        name: username
+        required: true
+        type: string
+      - description: Пароль
+        example: secret123
+        in: formData
+        name: password
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Успешный вход
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth.LoginResponse'
+              type: object
+        "400":
+          description: Пустой логин или пароль
+          schema:
+            $ref: '#/definitions/common.Response'
+        "401":
+          description: Неверный логин или пароль
+          schema:
+            $ref: '#/definitions/common.Response'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/common.Response'
+      summary: Вход в систему
+      tags:
+      - auth
+  /api/v1/auth/registration:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Создание новой учетной записи
+      parameters:
+      - description: Имя пользователя
+        example: johndoe
+        in: formData
+        name: username
+        required: true
+        type: string
+      - description: Электронная почта
+        example: john@example.com
+        in: formData
+        name: email
+        required: true
+        type: string
+      - description: Пароль
+        example: secret123
+        in: formData
+        name: password
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Успешная регистрация
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.Response'
+            - properties:
+                data:
+                  type: string
+              type: object
+        "400":
+          description: Невалидный email или пустые поля
+          schema:
+            $ref: '#/definitions/common.Response'
+        "409":
+          description: Пользователь уже существует
+          schema:
+            $ref: '#/definitions/common.Response'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/common.Response'
+      summary: Регистрация пользователя
+      tags:
+      - auth
+swagger: "2.0"

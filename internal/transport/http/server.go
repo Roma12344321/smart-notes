@@ -4,36 +4,70 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand"
 	"net/http"
 	"time"
 
+	_ "github.com/800-lbs/smart-notes/docs"
+	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
+	customMw "github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 	"github.com/labstack/echo-contrib/v5/echoprometheus"
 	echootel "github.com/labstack/echo-opentelemetry"
 	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
 )
 
+// @title           Smart Notes API
+// @version         1.0
+// @description     Сервис заметок и аутентификации.
+// @host            localhost:9090
+// @BasePath        /
 type Server struct {
 	*echo.Echo
+
+	requestDump *customMw.RequestDump
+
+	authHandler *auth.Handler
 }
 
-func New() *Server {
+func New(requestDump *customMw.RequestDump) *Server {
 	return &Server{
 		Echo: echo.New(),
+
+		requestDump: requestDump,
 	}
+}
+
+func (s *Server) WithSwagger() *Server {
+	s.GET("/swagger/*", echo.WrapHandler(httpSwagger.Handler(
+		httpSwagger.URL("/swagger/doc.json"),
+	)))
+
+	return s
+}
+
+func (s *Server) WithAuthHandler(auth *auth.Handler) *Server {
+	s.authHandler = auth
+
+	return s
 }
 
 func (s *Server) Start(ctx context.Context, addr string, serverName string, shutdownTimeout time.Duration) error {
 	s.Use(echootel.NewMiddleware(serverName))
 	s.Use(echoprometheus.NewMiddleware(serverName))
 
-	s.GET("/", func(c *echo.Context) error {
-		if rand.Int()%2 == 0 {
-			return c.String(http.StatusInternalServerError, "Hello, World!")
-		}
+	s.Use(middleware.Recover())
+	s.Use(middleware.RequestID())
 
-		return c.String(http.StatusOK, "KIRCHIK SOSI")
-	})
+	s.Use(s.requestDump.Middleware())
+
+	apiV1Group := s.Group("/api/v1")
+
+	authGroup := apiV1Group.Group("/auth")
+	{
+		authGroup.POST("/login", s.authHandler.Login)
+		authGroup.POST("/registration", s.authHandler.Registration)
+	}
 
 	sc := echo.StartConfig{
 		Address:         addr,

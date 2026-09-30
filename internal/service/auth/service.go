@@ -17,8 +17,6 @@ import (
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
-var ErrInvalidCredentials = errors.New("invalid credentials")
-
 type Storage interface {
 	GetByUsername(ctx context.Context, username string) (domain.User, error)
 	CreateUser(ctx context.Context, user domain.User) error
@@ -44,14 +42,14 @@ func (s *Service) Login(ctx context.Context, username, password string) (string,
 	user, err := s.storage.GetByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
-			return "", tracing.AddErrorToSpan(span, ErrInvalidCredentials)
+			return "", tracing.AddErrorToSpan(span, domain.ErrInvalidCredentials)
 		}
 
 		return "", tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetByUsername %w", err))
 	}
 
 	if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return "", tracing.AddErrorToSpan(span, ErrInvalidCredentials)
+		return "", tracing.AddErrorToSpan(span, domain.ErrInvalidCredentials)
 	}
 
 	token, err := s.jwtManager.GenerateToken(user)
