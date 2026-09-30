@@ -37,9 +37,10 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 
 	var user domain.User
 	err := s.connManager.GetConn().
-		QueryRow(ctx, "SELECT id, username, email, password, role, created_at FROM users WHERE username = $1 AND deleted_at IS NOT NULL", username).
+		QueryRow(ctx, "SELECT id, username, email, password, role, created_at FROM users WHERE username = $1 AND deleted_at IS NULL", username).
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
 	if err != nil {
+		fmt.Println(err.Error())
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.User{}, tracing.AddErrorToSpan(span, domain.ErrUserNotFound)
 		}
@@ -66,6 +67,7 @@ func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("CreateUser: %w", err))
 	}
+	fmt.Println(user)
 
 	if cmd.RowsAffected() == 0 {
 		return tracing.AddErrorToSpan(span, domain.ErrUserAlreadyExists)
