@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/800-lbs/smart-notes/internal/jwt"
 	"github.com/labstack/echo-contrib/v5/echoprometheus"
 	"github.com/labstack/echo/v5"
 	"golang.org/x/sync/errgroup"
@@ -50,7 +51,8 @@ func main() {
 
 	usersStorage := users.New(connMng)
 
-	authSvc := authService.New(usersStorage)
+	jwtManager := jwt.New("secret")
+	authSvc := authService.New(jwtManager, usersStorage)
 
 	authHndlr := authHandler.New(authSvc)
 

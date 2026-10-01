@@ -27,8 +27,8 @@ type Service struct {
 	storage    Storage
 }
 
-func New(storage Storage) *Service {
-	return &Service{storage: storage}
+func New(jwtManager *jwt.Manager, storage Storage) *Service {
+	return &Service{jwtManager: jwtManager, storage: storage}
 }
 
 func (s *Service) Login(ctx context.Context, username, password string) (string, error) {
