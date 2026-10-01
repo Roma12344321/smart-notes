@@ -24,16 +24,16 @@ func InitTracer(ctx context.Context, cfg *config.Config) (*sdktrace.TracerProvid
 		return nil, fmt.Errorf("otlptracehttp.New: %w", err)
 	}
 
-	tp := sdktrace.NewTracerProvider(
+	tracerProvider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter),
 		sdktrace.WithResource(resource.NewWithAttributes(
 			semconv.SchemaURL,
 			semconv.ServiceName(cfg.Tracing.ServiceName),
 		)),
 	)
-	otel.SetTracerProvider(tp)
+	otel.SetTracerProvider(tracerProvider)
 
-	return tp, nil
+	return tracerProvider, nil
 }
 
 func AddErrorToSpan(span trace.Span, err error) error {

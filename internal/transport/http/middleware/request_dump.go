@@ -23,6 +23,7 @@ func NewRequestDump(logger zerolog.Logger) *RequestDump {
 	return &RequestDump{logger: logger.With().Str("component", "request_dump").Logger()}
 }
 
+//nolint:exhaustruct_v5,gocognit
 func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -83,12 +84,15 @@ func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 			if len(queryParams) > 0 {
 				logEvent = logEvent.Any("query_params", queryParams)
 			}
+
 			if len(pathParams) > 0 {
 				logEvent = logEvent.Any("path_params", pathParams)
 			}
+
 			if len(formParams) > 0 {
 				logEvent = logEvent.Any("form_params", formParams)
 			}
+
 			if len(rawBody) > 0 {
 				logEvent = logEvent.Str("request_body", compactBody(rawBody))
 			}
@@ -107,7 +111,9 @@ func compactBody(buf []byte) string {
 	if len(buf) == 0 {
 		return ""
 	}
+
 	compactBuffer := new(bytes.Buffer)
+
 	if err := json.Compact(compactBuffer, buf); err == nil {
 		return compactBuffer.String()
 	}

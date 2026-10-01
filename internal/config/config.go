@@ -46,6 +46,7 @@ type Postgres struct {
 
 func Parse() (*Config, error) {
 	cfg := &Config{}
+
 	err := envconfig.Process("", cfg)
 	if err != nil {
 		return nil, err
@@ -59,9 +60,12 @@ type MigrationConfig struct {
 	Logger   Logger
 }
 
+//nolint:wrapcheck,exhaustruct_v5
 func ParseMigrationConfig() (*MigrationConfig, error) {
 	cfg := &MigrationConfig{}
+
 	err := envconfig.Process("", cfg)
+
 	if err != nil {
 		return nil, err
 	}

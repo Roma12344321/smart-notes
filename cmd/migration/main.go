@@ -13,6 +13,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 )
 
+//nolint:cyclop,funlen,errcheck
 func main() {
 	cfg, err := config.ParseMigrationConfig()
 	if err != nil {
@@ -39,8 +40,7 @@ func main() {
 		cfg.Postgres.DBName,
 	)
 
-	sourceURL := fmt.Sprintf("file://%s", migrationsPath)
-	m, err := migrate.New(sourceURL, dbURL)
+	m, err := migrate.New("file://"+migrationsPath, dbURL)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("Ошибка инициализации мигратора")
 	}
@@ -66,23 +66,28 @@ func main() {
 
 	case "down":
 		logger.Info().Msg("Откат миграций (DOWN)...")
+
 		err = m.Down()
+
 		handleMigrateErr(err)
 
 	case "force":
 		if len(args) < 2 {
 			logger.Fatal().Msg("Команда force требует указания версии: go run main.go force 1")
 		}
+
 		version, err := strconv.Atoi(args[1])
 		if err != nil {
 			logger.Fatal().Err(err).Msg("Неверный номер версии")
 		}
 
 		logger.Info().Int("version", version).Msg("Принудительная установка версии базы...")
+
 		err = m.Force(version)
 		if err != nil {
 			logger.Fatal().Err(err).Msg("Ошибка force")
 		}
+
 		logger.Info().Msg("Версия успешно установлена!")
 
 	case "version":
@@ -92,8 +97,10 @@ func main() {
 				logger.Info().Msg("База данных чиста (миграции не применялись).")
 				return
 			}
+
 			logger.Fatal().Err(err).Msg("Ошибка получения версии")
 		}
+
 		logger.Info().
 			Uint("version", version).
 			Bool("dirty", dirty).

@@ -7,16 +7,18 @@ import (
 	"net/http"
 	"time"
 
-	_ "github.com/800-lbs/smart-notes/docs"
-	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
-	customMw "github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 	"github.com/labstack/echo-contrib/v5/echoprometheus"
 	echootel "github.com/labstack/echo-opentelemetry"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 	httpSwagger "github.com/swaggo/http-swagger/v2"
+
+	_ "github.com/800-lbs/smart-notes/docs"
+	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
+	customMw "github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 )
 
+// Server
 // @title           Smart Notes API
 // @version         1.0
 // @description     Сервис заметок и аутентификации.

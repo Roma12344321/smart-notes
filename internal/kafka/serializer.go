@@ -20,5 +20,10 @@ func NewAvroSerializer(schemaJSON string) (*AvroSerializer, error) {
 }
 
 func (s *AvroSerializer) Encode(data any) ([]byte, error) {
-	return avro.Marshal(s.schema, data)
+	res, err := avro.Marshal(s.schema, data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal avro schema: %w", err)
+	}
+
+	return res, nil
 }

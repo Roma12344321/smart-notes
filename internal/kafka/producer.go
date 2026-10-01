@@ -55,7 +55,7 @@ func NewProducer(cfg *config.Config) (*Producer, error) {
 func (p *Producer) Publish(ctx context.Context, topic string, key string, data any) error {
 	ctx, span := otel.Tracer("kafka-producer").Start(
 		ctx,
-		fmt.Sprintf("%s_publish", topic),
+		topic+"_publish",
 		trace.WithSpanKind(trace.SpanKindProducer),
 	)
 	defer span.End()
@@ -98,5 +98,9 @@ func (p *Producer) Publish(ctx context.Context, topic string, key string, data a
 }
 
 func (p *Producer) Close() error {
-	return p.syncProducer.Close()
+	if err := p.syncProducer.Close(); err != nil {
+		return fmt.Errorf("close sync producer: %w", err)
+	}
+
+	return nil
 }

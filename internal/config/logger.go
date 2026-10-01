@@ -14,8 +14,8 @@ const formatJSON = "json"
 
 type ContextHook struct{}
 
-func (h ContextHook) Run(e *zerolog.Event, _ zerolog.Level, _ string) {
-	ctx := e.GetCtx()
+func (h ContextHook) Run(event *zerolog.Event, _ zerolog.Level, _ string) {
+	ctx := event.GetCtx()
 	if ctx == nil {
 		return
 	}
@@ -23,7 +23,7 @@ func (h ContextHook) Run(e *zerolog.Event, _ zerolog.Level, _ string) {
 	span := trace.SpanFromContext(ctx)
 
 	if span.SpanContext().IsValid() {
-		e.Str("trace_id", span.SpanContext().TraceID().String()).
+		event.Str("trace_id", span.SpanContext().TraceID().String()).
 			Str("span_id", span.SpanContext().SpanID().String())
 	}
 }

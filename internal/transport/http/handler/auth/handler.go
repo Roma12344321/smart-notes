@@ -1,3 +1,4 @@
+//nolint:wrapcheck,varnamelen,exhaustruct_v5
 package auth
 
 import (
@@ -7,9 +8,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/labstack/echo/v5"
+
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/http/common"
-	"github.com/labstack/echo/v5"
 )
 
 type Service interface {
@@ -45,6 +47,7 @@ type LoginResponse struct {
 func (h *Handler) Login(c *echo.Context) error {
 	username := c.FormValue("username")
 	password := c.FormValue("password")
+
 	if username == "" || password == "" {
 		return common.BadRequestError(errors.New("username or password is empty"))
 	}
@@ -61,6 +64,7 @@ func (h *Handler) Login(c *echo.Context) error {
 	return c.JSON(http.StatusOK, common.Response{Data: LoginResponse{Token: token}})
 }
 
+//nolint:lll
 var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9.!#$%&'*+/=?^_` + "`" + `{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$`)
 
 // Registration регистрирует нового пользователя

@@ -27,6 +27,7 @@ func New(connManager ConnManager) *Storage {
 	return &Storage{connManager: connManager}
 }
 
+//nolint:lll
 func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.User, error) {
 	ctx, span := otel.Tracer("users.Storage").Start(
 		ctx,
@@ -36,11 +37,12 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 	defer span.End()
 
 	var user domain.User
+
 	err := s.connManager.GetConn().
 		QueryRow(ctx, "SELECT id, username, email, password, role, created_at FROM users WHERE username = $1 AND deleted_at IS NULL", username).
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
+
 	if err != nil {
-		fmt.Println(err.Error())
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.User{}, tracing.AddErrorToSpan(span, domain.ErrUserNotFound)
 		}
@@ -51,6 +53,7 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 	return user, nil
 }
 
+//nolint:lll
 func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 	ctx, span := otel.Tracer("users.Storage").Start(
 		ctx,
@@ -67,7 +70,6 @@ func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("CreateUser: %w", err))
 	}
-	fmt.Println(user)
 
 	if cmd.RowsAffected() == 0 {
 		return tracing.AddErrorToSpan(span, domain.ErrUserAlreadyExists)

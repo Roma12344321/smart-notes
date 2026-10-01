@@ -123,46 +123,55 @@ func NewStatsCollector(conn, dbName string, stats StatsGetter) *StatsCollector {
 
 func (c StatsCollector) Collect(ch chan<- prometheus.Metric) {
 	stats := c.sg.Stat()
+
 	ch <- prometheus.MustNewConstMetric(
 		c.acquireCountDesc,
 		prometheus.GaugeValue,
 		float64(stats.AcquireCount()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.acquireDurationDesc,
 		prometheus.GaugeValue,
 		float64(stats.AcquireDuration()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.acquiredConnsDesc,
 		prometheus.GaugeValue,
 		float64(stats.AcquiredConns()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.canceledAcquireCountDesc,
 		prometheus.GaugeValue,
 		float64(stats.CanceledAcquireCount()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.constructingConnsDesc,
 		prometheus.GaugeValue,
 		float64(stats.ConstructingConns()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.emptyAcquireCountDesc,
 		prometheus.GaugeValue,
 		float64(stats.EmptyAcquireCount()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.idleConnsDesc,
 		prometheus.GaugeValue,
 		float64(stats.IdleConns()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.maxConnsDesc,
 		prometheus.GaugeValue,
 		float64(stats.MaxConns()),
 	)
+
 	ch <- prometheus.MustNewConstMetric(
 		c.totalConnsDesc,
 		prometheus.GaugeValue,
@@ -172,12 +181,20 @@ func (c StatsCollector) Collect(ch chan<- prometheus.Metric) {
 
 func (c StatsCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.acquireCountDesc
+
 	ch <- c.acquireDurationDesc
+
 	ch <- c.acquiredConnsDesc
+
 	ch <- c.canceledAcquireCountDesc
+
 	ch <- c.constructingConnsDesc
+
 	ch <- c.emptyAcquireCountDesc
+
 	ch <- c.idleConnsDesc
+
 	ch <- c.maxConnsDesc
+
 	ch <- c.totalConnsDesc
 }

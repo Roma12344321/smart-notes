@@ -15,6 +15,7 @@ func (c *RecordHeadersCarrier) Get(key string) string {
 	if c.Headers == nil {
 		return ""
 	}
+
 	for _, h := range *c.Headers {
 		if string(h.Key) == key {
 			return string(h.Value)
@@ -47,7 +48,9 @@ func (c *RecordHeadersCarrier) Keys() []string {
 	if c.Headers == nil {
 		return nil
 	}
+
 	keys := make([]string, len(*c.Headers))
+
 	for i, h := range *c.Headers {
 		keys[i] = string(h.Key)
 	}

@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/800-lbs/smart-notes/internal/jwt"
 	"github.com/labstack/echo-contrib/v5/echoprometheus"
 	"github.com/labstack/echo/v5"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/800-lbs/smart-notes/internal/config"
+	"github.com/800-lbs/smart-notes/internal/jwt"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/conn-manager"
 	"github.com/800-lbs/smart-notes/internal/storage/users"
@@ -27,6 +27,7 @@ import (
 
 const shutdownTimeout = 15 * time.Second
 
+//nolint:errcheck,exhaustruct_v5
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -37,10 +38,13 @@ func main() {
 	}
 
 	logger := config.InitLogger(cfg.Logger)
+
 	tracer, err := tracing.InitTracer(ctx, cfg)
+
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")
 	}
+
 	defer tracer.Shutdown(context.Background())
 
 	connMng, err := connManager.New(cfg)
@@ -68,7 +72,7 @@ func main() {
 	errG, gCtx := errgroup.WithContext(ctx)
 
 	errG.Go(func() error {
-		logger.Info().Msg(fmt.Sprintf("Starting server at %s", cfg.Server.ServerBind))
+		logger.Info().Msg("Starting server at " + cfg.Server.ServerBind)
 
 		if err := srv.Start(gCtx, cfg.Server.ServerBind, "smart_notes", shutdownTimeout); err != nil {
 			return fmt.Errorf("server error: %w", err)

@@ -26,13 +26,15 @@ func New(secretKey string) *Manager {
 }
 
 type UserClaims struct {
+	jwt.RegisteredClaims
+
 	UserID   string `json:"userID"`
 	Username string `json:"username"`
 	Email    string `json:"email"`
 	Role     string `json:"role"`
-	jwt.RegisteredClaims
 }
 
+//nolint:exhaustruct_v5
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
 	claims := UserClaims{
 		UserID:   user.ID.String(),
