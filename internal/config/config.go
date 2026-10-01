@@ -29,6 +29,8 @@ type Config struct {
 		MaxRetries int      `envconfig:"PRODUCER_MAX_RETRIES" default:"5"`
 	}
 	Postgres Postgres
+
+	JWTSecret string `envconfig:"JWT_SECRET" required:"true"`
 }
 
 type Logger struct {

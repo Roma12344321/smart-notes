@@ -54,7 +54,7 @@ func main() {
 
 	usersStorage := users.New(connMng)
 
-	jwtManager := jwt.New("secret")
+	jwtManager := jwt.New(cfg.JWTSecret)
 	authSvc := authService.New(jwtManager, usersStorage)
 
 	authHndlr := authHandler.New(authSvc)
