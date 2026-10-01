@@ -58,6 +58,7 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	s.Use(echoprometheus.NewMiddleware(serverName))
 
 	s.Use(middleware.RequestID())
+	s.Use(middleware.CORS())
 	s.Use(s.requestDump.Middleware())
 	s.Use(customMw.RecoverMiddleware)
 
