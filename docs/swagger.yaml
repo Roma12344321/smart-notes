@@ -13,7 +13,6 @@ definitions:
       errorText:
         type: string
     type: object
-host: localhost:9090
 info:
   contact: {}
   description: Сервис заметок и аутентификации.
@@ -117,3 +116,8 @@ paths:
       tags:
       - auth
 swagger: "2.0"
+x-servers:
+- description: Локальный сервер
+  url: http://localhost:9090
+- description: Dev окружение
+  url: https://smartnotes,dev,myartifacts.ru

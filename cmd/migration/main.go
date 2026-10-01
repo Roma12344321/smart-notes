@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"strconv"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -32,11 +33,10 @@ func main() {
 	command := args[0]
 
 	dbURL := fmt.Sprintf(
-		"postgres://%s:%s@%s:%d/%s?sslmode=disable",
+		"postgres://%s:%s@%s/%s?sslmode=disable",
 		cfg.Postgres.User,
 		cfg.Postgres.Password,
-		cfg.Postgres.Host,
-		cfg.Postgres.Port,
+		net.JoinHostPort(cfg.Postgres.Host, strconv.Itoa(cfg.Postgres.Port)),
 		cfg.Postgres.DBName,
 	)
 

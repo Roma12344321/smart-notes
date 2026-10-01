@@ -6,7 +6,6 @@
         "contact": {},
         "version": "1.0"
     },
-    "host": "localhost:9090",
     "basePath": "/",
     "paths": {
         "/api/v1/auth/login": {
@@ -181,5 +180,15 @@
                 }
             }
         }
-    }
+    },
+    "x-servers": [
+        {
+            "description": "Локальный сервер",
+            "url": "http://localhost:9090"
+        },
+        {
+            "description": "Dev окружение",
+            "url": "https://smartnotes,dev,myartifacts.ru"
+        }
+    ]
 }

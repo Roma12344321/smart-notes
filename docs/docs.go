@@ -187,13 +187,23 @@ const docTemplate = `{
                 }
             }
         }
-    }
+    },
+    "x-servers": [
+        {
+            "description": "Локальный сервер",
+            "url": "http://localhost:9090"
+        },
+        {
+            "description": "Dev окружение",
+            "url": "https://smartnotes,dev,myartifacts.ru"
+        }
+    ]
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "localhost:9090",
+	Host:             "",
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Smart Notes API",

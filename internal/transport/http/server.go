@@ -22,7 +22,6 @@ import (
 // @title           Smart Notes API
 // @version         1.0
 // @description     Сервис заметок и аутентификации.
-// @host            localhost:9090
 // @BasePath        /
 type Server struct {
 	*echo.Echo

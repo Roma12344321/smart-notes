@@ -34,6 +34,7 @@ type UserClaims struct {
 	Role     string `json:"role"`
 }
 
+//nolint:modernize
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
 	claims := UserClaims{
 		UserID:   user.ID.String(),
