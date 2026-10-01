@@ -43,7 +43,6 @@ func main() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")
 	}
-
 	defer tracer.Shutdown(context.Background())
 
 	connMng, err := connManager.New(cfg)
