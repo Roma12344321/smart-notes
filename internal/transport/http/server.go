@@ -57,8 +57,8 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	s.Use(echoprometheus.NewMiddleware(serverName))
 
 	s.Use(middleware.RequestID())
-	s.Use(customMw.RecoverMiddleware)
 	s.Use(s.requestDump.Middleware())
+	s.Use(customMw.RecoverMiddleware)
 
 	apiV1Group := s.Group("/api/v1")
 
