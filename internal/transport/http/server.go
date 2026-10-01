@@ -58,7 +58,7 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	s.Use(echoprometheus.NewMiddleware(serverName))
 
 	s.Use(middleware.RequestID())
-	s.Use(middleware.CORS())
+	s.Use(middleware.CORS("https://myartifact.ru", "https://app.myartifact.ru", "https://web.telegram.org"))
 	s.Use(s.requestDump.Middleware())
 	s.Use(customMw.RecoverMiddleware)
 
