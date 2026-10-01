@@ -44,6 +44,7 @@ type Postgres struct {
 	Password string `envconfig:"POSTGRES_PASSWORD" required:"true"`
 }
 
+//nolint:wrapcheck
 func Parse() (*Config, error) {
 	cfg := &Config{}
 
@@ -60,12 +61,11 @@ type MigrationConfig struct {
 	Logger   Logger
 }
 
-//nolint:wrapcheck,exhaustruct_v5
+//nolint:wrapcheck
 func ParseMigrationConfig() (*MigrationConfig, error) {
 	cfg := &MigrationConfig{}
 
 	err := envconfig.Process("", cfg)
-
 	if err != nil {
 		return nil, err
 	}

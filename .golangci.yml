@@ -13,6 +13,7 @@ linters:
   disable:
     - depguard
     - err113
+    - exhaustruct_v5
     - exhaustruct
     - gochecknoglobals
     - godot
@@ -21,7 +22,9 @@ linters:
     - ireturn
     - tagalign
     - tagliatelle
+    - wsl_v5
     - wsl
+    - noinlineerr
   settings:
     wrapcheck:
       ignore-sig-regexps:

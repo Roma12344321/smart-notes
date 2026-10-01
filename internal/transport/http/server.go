@@ -70,14 +70,14 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 		authGroup.POST("/registration", s.authHandler.Registration)
 	}
 
-	sc := echo.StartConfig{
+	startConfig := echo.StartConfig{
 		Address:         addr,
 		GracefulTimeout: shutdownTimeout,
 		HideBanner:      true,
 		HidePort:        true,
 	}
 
-	if err := sc.Start(ctx, s); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := startConfig.Start(ctx, s); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("sc.Start: %w", err)
 	}
 

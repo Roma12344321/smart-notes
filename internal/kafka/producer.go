@@ -16,6 +16,8 @@ import (
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
+const retryBackoff = 250 * time.Millisecond
+
 type Serializer interface {
 	Encode(data any) ([]byte, error)
 }
@@ -39,7 +41,7 @@ func NewProducer(cfg *config.Config) (*Producer, error) {
 
 	saramaConfig.Producer.Retry.Max = cfg.Producer.MaxRetries
 
-	saramaConfig.Producer.Retry.Backoff = 250 * time.Millisecond
+	saramaConfig.Producer.Retry.Backoff = retryBackoff
 
 	syncProducer, err := sarama.NewSyncProducer(cfg.Producer.Brokers, saramaConfig)
 	if err != nil {

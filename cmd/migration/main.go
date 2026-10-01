@@ -13,7 +13,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 )
 
-//nolint:cyclop,funlen,errcheck
+//nolint:cyclop,funlen,errcheck,varnamelen,mnd
 func main() {
 	cfg, err := config.ParseMigrationConfig()
 	if err != nil {

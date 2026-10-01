@@ -41,7 +41,6 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 	err := s.connManager.GetConn().
 		QueryRow(ctx, "SELECT id, username, email, password, role, created_at FROM users WHERE username = $1 AND deleted_at IS NULL", username).
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
-
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.User{}, tracing.AddErrorToSpan(span, domain.ErrUserNotFound)

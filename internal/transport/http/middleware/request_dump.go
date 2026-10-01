@@ -23,7 +23,7 @@ func NewRequestDump(logger zerolog.Logger) *RequestDump {
 	return &RequestDump{logger: logger.With().Str("component", "request_dump").Logger()}
 }
 
-//nolint:exhaustruct_v5,gocognit
+//nolint:gocognit,cyclop,varnamelen
 func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -40,17 +40,17 @@ func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 				return nil
 			}
 
-			var he *echo.HTTPError
-			if !errors.As(err, &he) {
+			var httpError *echo.HTTPError
+			if !errors.As(err, &httpError) {
 				return err
 			}
 
 			latency := time.Since(start)
 			reqCtx := c.Request().Context()
 
-			internalErr := he.Unwrap()
+			internalErr := httpError.Unwrap()
 			if internalErr == nil {
-				internalErr = he
+				internalErr = httpError
 			}
 
 			queryParams := c.QueryParams()
@@ -75,7 +75,7 @@ func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 				Err(internalErr).
 				Str("method", c.Request().Method).
 				Str("path", c.Request().URL.Path).
-				Int("status", he.Code).
+				Int("status", httpError.Code).
 				Str("ip", c.RealIP()).
 				Str("latency", latency.String()).
 				Str("user_agent", c.Request().UserAgent()).
@@ -99,9 +99,9 @@ func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 
 			logEvent.Msg("HTTP request failed")
 
-			return c.JSON(he.Code, common.Response{
+			return c.JSON(httpError.Code, common.Response{
 				Error:     true,
-				ErrorText: he.Message,
+				ErrorText: httpError.Message,
 			})
 		}
 	}

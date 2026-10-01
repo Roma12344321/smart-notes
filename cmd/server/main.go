@@ -27,7 +27,7 @@ import (
 
 const shutdownTimeout = 15 * time.Second
 
-//nolint:errcheck,exhaustruct_v5
+//nolint:errcheck
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -40,7 +40,6 @@ func main() {
 	logger := config.InitLogger(cfg.Logger)
 
 	tracer, err := tracing.InitTracer(ctx, cfg)
-
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")
 	}
@@ -82,16 +81,16 @@ func main() {
 	})
 
 	errG.Go(func() error {
-		sc := echo.StartConfig{
+		startConfig := echo.StartConfig{
 			Address:         cfg.Server.MetricsBind,
 			GracefulTimeout: shutdownTimeout,
 			HideBanner:      true,
 			HidePort:        true,
 		}
 
-		logger.Info().Msg(fmt.Sprintf("Starting metrics server at %s", cfg.Server.MetricsBind))
+		logger.Info().Msg("Starting metrics server at " + cfg.Server.MetricsBind)
 
-		if err := sc.Start(gCtx, metricsServer); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := startConfig.Start(gCtx, metricsServer); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("metrics server error: %w", err)
 		}
 

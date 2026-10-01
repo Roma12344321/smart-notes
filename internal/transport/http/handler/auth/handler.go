@@ -1,4 +1,4 @@
-//nolint:wrapcheck,varnamelen,exhaustruct_v5
+//nolint:wrapcheck,varnamelen
 package auth
 
 import (

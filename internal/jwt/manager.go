@@ -34,7 +34,6 @@ type UserClaims struct {
 	Role     string `json:"role"`
 }
 
-//nolint:exhaustruct_v5
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
 	claims := UserClaims{
 		UserID:   user.ID.String(),
@@ -66,7 +65,6 @@ func (m *Manager) ParseToken(tokenString string) (*UserClaims, error) {
 
 		return []byte(m.secretKey), nil
 	})
-
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
 			return nil, ErrTokenExpired
@@ -77,7 +75,7 @@ func (m *Manager) ParseToken(tokenString string) (*UserClaims, error) {
 
 	claims, ok := token.Claims.(*UserClaims)
 	if !ok || !token.Valid {
-		return nil, fmt.Errorf("invalid token claims")
+		return nil, errors.New("invalid token claims")
 	}
 
 	return claims, nil
