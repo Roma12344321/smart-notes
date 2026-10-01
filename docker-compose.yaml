@@ -34,7 +34,6 @@ services:
       - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolallowcredentials=true"
       - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolmaxage=86400"
 
-      # 3. Подключаем CORS к нашему роутеру
       - "traefik.http.routers.smart-notes.middlewares=cors-smart-notes"
 
 networks:
