@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -18,14 +19,9 @@ import (
 
 const retryBackoff = 250 * time.Millisecond
 
-type Serializer interface {
-	Encode(data any) ([]byte, error)
-}
-
 type Producer struct {
 	syncProducer sarama.SyncProducer
 	propagator   propagation.TextMapPropagator
-	serializer   Serializer
 }
 
 func NewProducer(cfg *config.Config) (*Producer, error) {
@@ -68,7 +64,7 @@ func (p *Producer) Publish(ctx context.Context, topic string, key string, data a
 		attribute.String("messaging.operation", "publish"),
 	)
 
-	payload, err := p.serializer.Encode(data)
+	payload, err := json.Marshal(data)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("serialize message: %w", err))
 	}
