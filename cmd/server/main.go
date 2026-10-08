@@ -60,10 +60,7 @@ func main() {
 	oauthStorage := oauthconnections.New(connMng)
 	txManager := txmanager.New(connMng)
 
-	authSvc := authService.New(jwtManager, usersStorage, oauthStorage, txManager, authService.Config{
-		BotToken:       cfg.TelegramBotToken,
-		InitDataMaxAge: cfg.InitDataMaxAge,
-	})
+	authSvc := authService.New(jwtManager, usersStorage, oauthStorage, txManager, cfg)
 
 	authHndlr := authHandler.New(authSvc)
 

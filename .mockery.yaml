@@ -1,0 +1,18 @@
+packages:
+  github.com/800-lbs/smart-notes/internal/service/auth:
+    interfaces:
+      Storage:
+        config:
+          dir: internal/service/auth/mocks
+          filename: "{{.InterfaceName}}.go"
+          pkgname: mocks
+      OAuthStorage:
+        config:
+          dir: internal/service/auth/mocks
+          filename: "{{.InterfaceName}}.go"
+          pkgname: mocks
+      TxManager:
+        config:
+          dir: internal/service/auth/mocks
+          filename: "{{.InterfaceName}}.go"
+          pkgname: mocks

@@ -14,12 +14,12 @@ type TxManager struct {
 }
 
 // Do provides a mock function with given fields: ctx, fn
-func (_m *TxManager) Do(ctx context.Context, fn func(ctx context.Context) error) error {
-	ret := _m.Called(ctx, fn)
+func (_m *TxManager) Do(ctx context.Context, process func(ctx context.Context) error) error {
+	ret := _m.Called(ctx, process)
 
 	var r0 error
 	if rf, ok := ret.Get(0).(func(context.Context, func(context.Context) error) error); ok {
-		r0 = rf(ctx, fn)
+		r0 = rf(ctx, process)
 	} else {
 		r0 = ret.Error(0)
 	}

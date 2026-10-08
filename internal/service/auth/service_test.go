@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/jwt"
 	"github.com/800-lbs/smart-notes/internal/service/auth/mocks"
@@ -23,9 +24,9 @@ import (
 const testBotToken = "test-bot-token"
 
 func newService(storage *mocks.Storage, oauthStorage *mocks.OAuthStorage, txManager *mocks.TxManager) *Service {
-	return New(jwt.New("secret"), storage, oauthStorage, txManager, Config{
-		BotToken:       testBotToken,
-		InitDataMaxAge: 24 * time.Hour,
+	return New(jwt.New("secret"), storage, oauthStorage, txManager, &config.Config{
+		TelegramBotToken: testBotToken,
+		InitDataMaxAge:   24 * time.Hour,
 	})
 }
 

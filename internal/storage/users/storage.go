@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -29,20 +28,6 @@ func New(connManager ConnManager) *Storage {
 	return &Storage{connManager: connManager}
 }
 
-// querier — минимальный контракт БД: и пул, и транзакция его удовлетворяют.
-type querier interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-func (s *Storage) querier(ctx context.Context) querier {
-	if tx, ok := txmanager.FromContext(ctx); ok {
-		return tx
-	}
-
-	return s.connManager.GetConn()
-}
-
 //nolint:lll
 func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.User, error) {
 	ctx, span := otel.Tracer("users.Storage").Start(
@@ -54,7 +39,7 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 
 	var user domain.User
 
-	err := s.querier(ctx).
+	err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
 		QueryRow(ctx, "SELECT id, username, email, password, role, created_at FROM users WHERE username = $1 AND deleted_at IS NULL", username).
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
 	if err != nil {
@@ -79,7 +64,7 @@ func (s *Storage) GetUserByOAuth(ctx context.Context, provider, providerUserID s
 
 	var user domain.User
 
-	err := s.querier(ctx).
+	err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
 		QueryRow(ctx, "SELECT u.id, u.username, u.email, u.password, u.role, u.created_at FROM users u JOIN oauth_connections c ON c.user_id = u.id WHERE c.provider = $1 AND c.provider_user_id = $2 AND u.deleted_at IS NULL", provider, providerUserID).
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
 	if err != nil {
@@ -104,7 +89,7 @@ func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 	)
 	defer span.End()
 
-	cmd, err := s.querier(ctx).
+	cmd, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
 		Exec(ctx, "INSERT INTO users(id ,username, email, password, role, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
 			user.ID, user.Username, user.Email, user.Password, user.Role, user.CreatedAt)
 	if err != nil {

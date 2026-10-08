@@ -1,5 +1,7 @@
 package auth
 
+//go:generate go run github.com/vektra/mockery/v3@v3.8.0 --config ../../../.mockery.yaml
+
 import (
 	"context"
 	"errors"
@@ -14,6 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/800-lbs/smart-notes/internal/clients/telegram"
+	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/jwt"
 	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/oauth-connections"
@@ -34,21 +37,16 @@ type TxManager interface {
 	Do(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-type Config struct {
-	BotToken       string
-	InitDataMaxAge time.Duration
-}
-
 type Service struct {
 	jwtManager   *jwt.Manager
 	storage      Storage
 	oauthStorage OAuthStorage
 	txManager    TxManager
-	cfg          Config
+	cfg          *config.Config
 }
 
 //nolint:lll
-func New(jwtManager *jwt.Manager, storage Storage, oauthStorage OAuthStorage, txManager TxManager, cfg Config) *Service {
+func New(jwtManager *jwt.Manager, storage Storage, oauthStorage OAuthStorage, txManager TxManager, cfg *config.Config) *Service {
 	return &Service{jwtManager: jwtManager, storage: storage, oauthStorage: oauthStorage, txManager: txManager, cfg: cfg}
 }
 
@@ -123,10 +121,12 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 	ctx, span := otel.Tracer("auth.Service").Start(ctx, "LoginByTelegram")
 	defer span.End()
 
-	tgUser, err := telegram.VerifyInitData(initData, s.cfg.BotToken, s.cfg.InitDataMaxAge)
+	tgUser, err := telegram.VerifyInitData(initData, s.cfg.TelegramBotToken, s.cfg.InitDataMaxAge)
 	if err != nil {
 		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("verify initData: %w", err))
 	}
+
+	span.SetAttributes(attribute.String("username", tgUser.Username))
 
 	providerUserID := strconv.FormatInt(tgUser.ID, 10)
 
@@ -175,6 +175,13 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 
 //nolint:lll
 func (s *Service) createUserWithConnection(ctx context.Context, user domain.User, connection oauthconnections.Connection) error {
+	ctx, span := otel.Tracer("auth.Service").Start(
+		ctx,
+		"createUserWithConnection",
+		trace.WithAttributes(attribute.Stringer("userID", user.ID)),
+	)
+	defer span.End()
+
 	err := s.txManager.Do(ctx, func(ctx context.Context) error {
 		if err := s.storage.CreateUser(ctx, user); err != nil {
 			return fmt.Errorf("storage.CreateUser: %w", err)
@@ -187,7 +194,7 @@ func (s *Service) createUserWithConnection(ctx context.Context, user domain.User
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("txManager.Do: %w", err)
+		return tracing.AddErrorToSpan(span, fmt.Errorf("txManager.Do: %w", err))
 	}
 
 	return nil
