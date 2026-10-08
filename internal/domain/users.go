@@ -23,6 +23,8 @@ type User struct {
 	CreatedAt time.Time
 }
 
+const ProviderTelegram = "telegram"
+
 type Role string
 
 const RoleUser Role = "user"

@@ -67,6 +67,7 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	{
 		authGroup.POST("/login", s.authHandler.Login)
 		authGroup.POST("/registration", s.authHandler.Registration)
+		authGroup.POST("/telegram", s.authHandler.Telegram)
 	}
 
 	startConfig := echo.StartConfig{

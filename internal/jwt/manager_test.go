@@ -10,6 +10,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
+
 func TestManagerGenerateToken(t *testing.T) {
 	t.Parallel()
 	secretKey := "test"
@@ -21,10 +22,10 @@ func TestManagerGenerateToken(t *testing.T) {
 		{
 			name: "success",
 			user: domain.User{
-				ID:       uuid.NewV7(),
-				Username: "test",
-				Email:    "test@example.com",
-				Password: "test",
+				ID:           uuid.NewV7(),
+				Username:     "test",
+				Email:        "test@example.com",
+				Password:     "test",
 			},
 		},
 	}
@@ -51,11 +52,11 @@ func TestManagerParseToken(t *testing.T) {
 		{
 			name: "success",
 			user: domain.User{
-				ID:       uid,
-				Username: "test",
-				Email:    "test@example.com",
-				Password: "test",
-				Role:     domain.RoleUser,
+				ID:           uid,
+				Username:     "test",
+				Email:        "test@example.com",
+				Password:     "test",
+				Role:         domain.RoleUser,
 			},
 			want: &UserClaims{
 				UserID:           uid.String(),
