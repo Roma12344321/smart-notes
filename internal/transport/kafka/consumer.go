@@ -12,23 +12,40 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-type MessageDispatcher interface {
-	Dispatch(ctx context.Context, msg *sarama.ConsumerMessage, eventType string) error
-}
-
 type Consumer struct {
-	router     MessageDispatcher
+	client     sarama.ConsumerGroup
+	router     *Router
 	logger     zerolog.Logger
 	propagator propagation.TextMapPropagator
 	tracer     trace.Tracer
 }
 
-func NewConsumer(router MessageDispatcher, logger zerolog.Logger) *Consumer {
+func NewConsumer(client sarama.ConsumerGroup, router *Router, logger zerolog.Logger) *Consumer {
 	return &Consumer{
+		client:     client,
 		router:     router,
 		logger:     logger,
 		propagator: otel.GetTextMapPropagator(),
 		tracer:     otel.Tracer("kafka-consumer"),
+	}
+}
+
+func (c *Consumer) Run(ctx context.Context) error {
+	topics := c.router.Topics()
+	if len(topics) == 0 {
+		c.logger.Warn().Msg("no topics to consume")
+
+		return nil
+	}
+
+	for {
+		if err := c.client.Consume(ctx, topics, c); err != nil {
+			return err
+		}
+
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 	}
 }
 
@@ -47,15 +64,10 @@ func (c *Consumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim saram
 				carrier := ConsumerMessageCarrier{msg: msg}
 				ctx := c.propagator.Extract(context.Background(), carrier)
 
-				ctx, span := c.tracer.Start(
-					ctx,
-					msg.Topic+" process",
-					trace.WithSpanKind(trace.SpanKindConsumer),
-				)
+				ctx, span := c.tracer.Start(ctx, msg.Topic+" process", trace.WithSpanKind(trace.SpanKindConsumer))
 				defer span.End()
 
 				eventType := carrier.Get("event_type")
-
 				span.SetAttributes(
 					attribute.String("messaging.system", "kafka"),
 					attribute.String("messaging.destination.name", msg.Topic),
@@ -64,16 +76,10 @@ func (c *Consumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim saram
 					attribute.String("messaging.kafka.event_type", eventType),
 				)
 
-				err := c.router.Dispatch(ctx, msg, eventType)
-				if err != nil {
+				if err := c.router.Dispatch(ctx, msg, eventType); err != nil {
 					span.RecordError(err)
 					span.SetStatus(codes.Error, err.Error())
-
-					c.logger.Error().
-						Err(err).
-						Str("topic", msg.Topic).
-						Str("event_type", eventType).
-						Msg("ошибка обработки сообщения")
+					c.logger.Error().Err(err).Str("topic", msg.Topic).Msg("failed to process message")
 					return
 				}
 
