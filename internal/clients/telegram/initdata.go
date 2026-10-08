@@ -15,12 +15,21 @@ import (
 	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
+// User — объект `user` из initData мини-аппа.
+type User struct {
+	ID        int64  `json:"id"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Username  string `json:"username"`
+	PhotoURL  string `json:"photo_url"`
+}
+
 // VerifyInitData проверяет подпись initData Telegram WebApp по токену бота
 // и возвращает данные пользователя. Алгоритм:
 // secret = HMAC_SHA256(key="WebAppData", data=BOT_TOKEN),
 // check  = hex(HMAC_SHA256(key=secret, data=data_check_string)),
 // data_check_string — пары k=v без hash, отсортированные по ключу, склеенные '\n'.
-func VerifyInitData(initData, botToken string, maxAge time.Duration) (*domain.TelegramUser, error) {
+func VerifyInitData(initData, botToken string, maxAge time.Duration) (*User, error) {
 	values, err := url.ParseQuery(initData)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", domain.ErrInvalidInitData, err)
@@ -83,13 +92,13 @@ func checkFreshness(values url.Values, maxAge time.Duration) error {
 	return nil
 }
 
-func parseUser(values url.Values) (*domain.TelegramUser, error) {
+func parseUser(values url.Values) (*User, error) {
 	userJSON := values.Get("user")
 	if userJSON == "" {
 		return nil, domain.ErrInitDataNoUser
 	}
 
-	var user domain.TelegramUser
+	var user User
 	if err := json.Unmarshal([]byte(userJSON), &user); err != nil {
 		return nil, fmt.Errorf("%w: bad user json", domain.ErrInvalidInitData)
 	}

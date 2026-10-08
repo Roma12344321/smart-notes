@@ -12,12 +12,13 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
+	authService "github.com/800-lbs/smart-notes/internal/service/auth"
 	"github.com/800-lbs/smart-notes/internal/transport/http/common"
 )
 
 type Service interface {
 	Login(ctx context.Context, username, password string) (string, error)
-	LoginByTelegram(ctx context.Context, initData string) (string, domain.User, *domain.TelegramUser, error)
+	LoginByTelegram(ctx context.Context, initData string) (authService.TelegramLoginResult, error)
 	Registration(ctx context.Context, username, email, password string) error
 }
 
@@ -113,11 +114,11 @@ func (h *Handler) Registration(c *echo.Context) error {
 }
 
 type TelegramUserResponse struct {
-	ID        string  `json:"id"`
-	Username  string  `json:"username"`
-	FirstName string  `json:"firstName,omitempty"`
-	PhotoURL  string  `json:"photoUrl,omitempty"`
-	Email     *string `json:"email,omitempty"`
+	ID        string `json:"id"`
+	Username  string `json:"username"`
+	FirstName string `json:"firstName,omitempty"`
+	PhotoURL  string `json:"photoUrl,omitempty"`
+	Email     string `json:"email,omitempty"`
 }
 
 type TelegramLoginResponse struct {
@@ -157,7 +158,7 @@ func (h *Handler) Telegram(c *echo.Context) error {
 		return common.BadRequestError(errors.New("initData is empty"))
 	}
 
-	token, user, tgUser, err := h.service.LoginByTelegram(c.Request().Context(), initData)
+	result, err := h.service.LoginByTelegram(c.Request().Context(), initData)
 	if err != nil {
 		if errors.Is(err, domain.ErrInvalidInitData) || errors.Is(err, domain.ErrInitDataExpired) ||
 			errors.Is(err, domain.ErrInitDataNoUser) || errors.Is(err, domain.ErrInitDataNoHash) ||
@@ -169,13 +170,13 @@ func (h *Handler) Telegram(c *echo.Context) error {
 	}
 
 	response := TelegramLoginResponse{
-		Token: token,
+		Token: result.Token,
 		User: TelegramUserResponse{
-			ID:        user.ID.String(),
-			Username:  user.Username,
-			Email:     user.Email,
-			FirstName: tgUser.FirstName,
-			PhotoURL:  tgUser.PhotoURL,
+			ID:        result.User.ID.String(),
+			Username:  result.User.Username,
+			Email:     result.User.Email,
+			FirstName: result.TelegramUser.FirstName,
+			PhotoURL:  result.TelegramUser.PhotoURL,
 		},
 	}
 

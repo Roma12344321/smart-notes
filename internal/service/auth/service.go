@@ -13,9 +13,10 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/800-lbs/smart-notes/internal/clients/telegram"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/jwt"
-	"github.com/800-lbs/smart-notes/internal/telegram"
+	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/oauth-connections"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
@@ -23,18 +24,32 @@ type Storage interface {
 	GetByUsername(ctx context.Context, username string) (domain.User, error)
 	GetUserByOAuth(ctx context.Context, provider, providerUserID string) (domain.User, error)
 	CreateUser(ctx context.Context, user domain.User) error
-	CreateUserWithOAuthConnection(ctx context.Context, user domain.User, connection domain.OAuthConnection) error
+}
+
+type OAuthStorage interface {
+	CreateConnection(ctx context.Context, connection oauthconnections.Connection) error
+}
+
+type TxManager interface {
+	Do(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+type Config struct {
+	BotToken       string
+	InitDataMaxAge time.Duration
 }
 
 type Service struct {
-	jwtManager *jwt.Manager
-	storage    Storage
-	botToken   string
-	maxAge     time.Duration
+	jwtManager   *jwt.Manager
+	storage      Storage
+	oauthStorage OAuthStorage
+	txManager    TxManager
+	cfg          Config
 }
 
-func New(jwtManager *jwt.Manager, storage Storage, botToken string, maxAge time.Duration) *Service {
-	return &Service{jwtManager: jwtManager, storage: storage, botToken: botToken, maxAge: maxAge}
+//nolint:lll
+func New(jwtManager *jwt.Manager, storage Storage, oauthStorage OAuthStorage, txManager TxManager, cfg Config) *Service {
+	return &Service{jwtManager: jwtManager, storage: storage, oauthStorage: oauthStorage, txManager: txManager, cfg: cfg}
 }
 
 func (s *Service) Login(ctx context.Context, username, password string) (string, error) {
@@ -54,11 +69,7 @@ func (s *Service) Login(ctx context.Context, username, password string) (string,
 		return "", tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetByUsername %w", err))
 	}
 
-	if user.PasswordHash == nil {
-		return "", tracing.AddErrorToSpan(span, domain.ErrInvalidCredentials)
-	}
-
-	if err = bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte(password)); err != nil {
+	if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
 		return "", tracing.AddErrorToSpan(span, domain.ErrInvalidCredentials)
 	}
 
@@ -86,15 +97,13 @@ func (s *Service) Registration(ctx context.Context, username, email, password st
 	userID := uuid.NewV7()
 	span.SetAttributes(attribute.Stringer("userID", userID))
 
-	hash := string(passwordHash)
-
 	err = s.storage.CreateUser(ctx, domain.User{
-		ID:           userID,
-		Username:     username,
-		Email:        &email,
-		PasswordHash: &hash,
-		Role:         domain.RoleUser,
-		CreatedAt:    time.Now(),
+		ID:        userID,
+		Username:  username,
+		Email:     email,
+		Password:  string(passwordHash),
+		Role:      domain.RoleUser,
+		CreatedAt: time.Now(),
 	})
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateUser: %w", err))
@@ -103,16 +112,20 @@ func (s *Service) Registration(ctx context.Context, username, email, password st
 	return nil
 }
 
+type TelegramLoginResult struct {
+	Token        string
+	User         domain.User
+	TelegramUser *telegram.User
+}
+
 // LoginByTelegram выполняет вход по initData: подпись → поиск по oauth → создание юзера → JWT.
-//
-//nolint:lll
-func (s *Service) LoginByTelegram(ctx context.Context, initData string) (string, domain.User, *domain.TelegramUser, error) {
+func (s *Service) LoginByTelegram(ctx context.Context, initData string) (TelegramLoginResult, error) {
 	ctx, span := otel.Tracer("auth.Service").Start(ctx, "LoginByTelegram")
 	defer span.End()
 
-	tgUser, err := telegram.VerifyInitData(initData, s.botToken, s.maxAge)
+	tgUser, err := telegram.VerifyInitData(initData, s.cfg.BotToken, s.cfg.InitDataMaxAge)
 	if err != nil {
-		return "", domain.User{}, nil, tracing.AddErrorToSpan(span, fmt.Errorf("verify initData: %w", err))
+		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("verify initData: %w", err))
 	}
 
 	providerUserID := strconv.FormatInt(tgUser.ID, 10)
@@ -123,7 +136,7 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (string,
 	}
 
 	if !errors.Is(err, domain.ErrUserNotFound) {
-		return "", domain.User{}, nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetUserByOAuth %w", err))
+		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetUserByOAuth %w", err))
 	}
 
 	username := tgUser.Username
@@ -139,7 +152,7 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (string,
 	}
 	span.SetAttributes(attribute.Stringer("userID", user.ID))
 
-	connection := domain.OAuthConnection{
+	connection := oauthconnections.Connection{
 		ID:             uuid.NewV7(),
 		UserID:         user.ID,
 		Provider:       domain.ProviderTelegram,
@@ -147,26 +160,44 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (string,
 		CreatedAt:      time.Now(),
 	}
 
-	err = s.storage.CreateUserWithOAuthConnection(ctx, user, connection)
+	err = s.createUserWithConnection(ctx, user, connection)
 	if errors.Is(err, domain.ErrUserAlreadyExists) && tgUser.Username != "" {
-		// username занят — фолбэк на tg_<id>
 		user.Username = fmt.Sprintf("tg_%d", tgUser.ID)
-		err = s.storage.CreateUserWithOAuthConnection(ctx, user, connection)
+		err = s.createUserWithConnection(ctx, user, connection)
 	}
 
 	if err != nil {
-		return "", domain.User{}, nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateUserWithOAuthConnection %w", err))
+		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("create user with oauth connection %w", err))
 	}
 
 	return s.generateToken(span, user, tgUser)
 }
 
 //nolint:lll
-func (s *Service) generateToken(span trace.Span, user domain.User, tgUser *domain.TelegramUser) (string, domain.User, *domain.TelegramUser, error) {
-	token, err := s.jwtManager.GenerateToken(user)
+func (s *Service) createUserWithConnection(ctx context.Context, user domain.User, connection oauthconnections.Connection) error {
+	err := s.txManager.Do(ctx, func(ctx context.Context) error {
+		if err := s.storage.CreateUser(ctx, user); err != nil {
+			return fmt.Errorf("storage.CreateUser: %w", err)
+		}
+
+		if err := s.oauthStorage.CreateConnection(ctx, connection); err != nil {
+			return fmt.Errorf("oauthStorage.CreateConnection: %w", err)
+		}
+
+		return nil
+	})
 	if err != nil {
-		return "", domain.User{}, nil, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
+		return fmt.Errorf("txManager.Do: %w", err)
 	}
 
-	return token, user, tgUser, nil
+	return nil
+}
+
+func (s *Service) generateToken(span trace.Span, user domain.User, tgUser *telegram.User) (TelegramLoginResult, error) {
+	token, err := s.jwtManager.GenerateToken(user)
+	if err != nil {
+		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
+	}
+
+	return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 }

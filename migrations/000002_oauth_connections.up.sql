@@ -1,19 +1,10 @@
-ALTER TABLE users
-    RENAME COLUMN password TO password_hash;
-
-ALTER TABLE users
-    ALTER COLUMN password_hash DROP NOT NULL;
-
-ALTER TABLE users
-    ALTER COLUMN email DROP NOT NULL;
-
 ALTER TABLE users DROP CONSTRAINT users_username_key;
 
 ALTER TABLE users DROP CONSTRAINT users_email_key;
 
 CREATE UNIQUE INDEX idx_users_username_lower ON users (LOWER(username));
 
-CREATE UNIQUE INDEX idx_users_email_lower ON users (LOWER(email));
+CREATE UNIQUE INDEX idx_users_email_lower ON users (LOWER(email)) WHERE email <> '';
 
 CREATE TABLE IF NOT EXISTS oauth_connections
 (

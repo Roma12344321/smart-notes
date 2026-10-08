@@ -18,6 +18,8 @@ import (
 	"github.com/800-lbs/smart-notes/internal/jwt"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/conn-manager"
+	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/oauth-connections"
+	txmanager "github.com/800-lbs/smart-notes/internal/storage/tx-manager"
 	"github.com/800-lbs/smart-notes/internal/storage/users"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	server "github.com/800-lbs/smart-notes/internal/transport/http"
@@ -55,7 +57,13 @@ func main() {
 	usersStorage := users.New(connMng)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
-	authSvc := authService.New(jwtManager, usersStorage, cfg.TelegramBotToken, cfg.InitDataMaxAge)
+	oauthStorage := oauthconnections.New(connMng)
+	txManager := txmanager.New(connMng)
+
+	authSvc := authService.New(jwtManager, usersStorage, oauthStorage, txManager, authService.Config{
+		BotToken:       cfg.TelegramBotToken,
+		InitDataMaxAge: cfg.InitDataMaxAge,
+	})
 
 	authHndlr := authHandler.New(authSvc)
 

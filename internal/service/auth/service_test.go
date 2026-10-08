@@ -5,155 +5,202 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"net/url"
+	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/jwt"
+	"github.com/800-lbs/smart-notes/internal/service/auth/mocks"
 )
 
-const testBotToken = "123456:AAAtestBotToken"
+const testBotToken = "test-bot-token"
 
-type fakeStorage struct {
-	byOAuth      map[string]domain.User
-	oauthCreated int
-	created      domain.User
-}
-
-func newFakeStorage() *fakeStorage {
-	return &fakeStorage{byOAuth: make(map[string]domain.User)}
-}
-
-func (f *fakeStorage) GetByUsername(context.Context, string) (domain.User, error) {
-	return domain.User{}, domain.ErrUserNotFound
-}
-
-func (f *fakeStorage) GetUserByOAuth(_ context.Context, provider, providerUserID string) (domain.User, error) {
-	user, ok := f.byOAuth[provider+":"+providerUserID]
-	if !ok {
-		return domain.User{}, domain.ErrUserNotFound
-	}
-
-	return user, nil
-}
-
-func (f *fakeStorage) CreateUser(context.Context, domain.User) error {
-	return nil
-}
-
-func (f *fakeStorage) CreateUserWithOAuthConnection(_ context.Context, user domain.User, connection domain.OAuthConnection) error {
-	f.byOAuth[connection.Provider+":"+connection.ProviderUserID] = user
-	f.created = user
-	f.oauthCreated++
-
-	return nil
-}
-
-// signInitData подписывает параметры тем же алгоритмом, что Telegram.
-func signInitData(t *testing.T, botToken string, params map[string]string) string {
-	t.Helper()
-
-	keys := make([]string, 0, len(params))
-	for k := range params {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	var pairs []string
-	for _, k := range keys {
-		pairs = append(pairs, k+"="+params[k])
-	}
-	dataCheckString := strings.Join(pairs, "\n")
-
-	macSecret := hmac.New(sha256.New, []byte("WebAppData"))
-	macSecret.Write([]byte(botToken))
-	secret := macSecret.Sum(nil)
-
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte(dataCheckString))
-	params["hash"] = hex.EncodeToString(mac.Sum(nil))
-
-	values := url.Values{}
-	for k, v := range params {
-		values.Set(k, v)
-	}
-
-	return values.Encode()
-}
-
-func validInitData(t *testing.T) string {
-	t.Helper()
-
-	return signInitData(t, testBotToken, map[string]string{
-		"auth_date": strconv.FormatInt(time.Now().Unix(), 10),
-		"query_id":  "AAtest123",
-		"user":      `{"id":777,"first_name":"Vasya","username":"vasya","photo_url":"https://t.me/i/u.jpg"}`,
+func newService(storage *mocks.Storage, oauthStorage *mocks.OAuthStorage, txManager *mocks.TxManager) *Service {
+	return New(jwt.New("secret"), storage, oauthStorage, txManager, Config{
+		BotToken:       testBotToken,
+		InitDataMaxAge: 24 * time.Hour,
 	})
 }
 
-func TestLoginByTelegram_NewUser(t *testing.T) {
+func TestLogin(t *testing.T) {
 	t.Parallel()
 
-	storage := newFakeStorage()
-	svc := New(jwt.New("secret"), storage, testBotToken, 24*time.Hour)
-
-	token, user, tgUser, err := svc.LoginByTelegram(context.Background(), validInitData(t))
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte("pass"), bcrypt.DefaultCost)
 	require.NoError(t, err)
-	require.NotEmpty(t, token)
-	require.Equal(t, domain.RoleUser, user.Role)
-	require.Equal(t, "vasya", user.Username)
-	require.Nil(t, user.Email)
-	require.Nil(t, user.PasswordHash)
-	require.Equal(t, int64(777), tgUser.ID)
-	require.Equal(t, 1, storage.oauthCreated)
+
+	user := domain.User{Username: "alice", Password: string(passwordHash), Role: domain.RoleUser}
+
+	tests := []struct {
+		name      string
+		username  string
+		password  string
+		setupMock func(*mocks.Storage)
+		wantErr   error
+	}{
+		{
+			name:     "success",
+			username: "alice",
+			password: "pass",
+			setupMock: func(storage *mocks.Storage) {
+				storage.On("GetByUsername", mock.Anything, "alice").Return(user, nil)
+			},
+			wantErr: nil,
+		},
+		{
+			name:     "wrong password",
+			username: "alice",
+			password: "wrong",
+			setupMock: func(storage *mocks.Storage) {
+				storage.On("GetByUsername", mock.Anything, "alice").Return(user, nil)
+			},
+			wantErr: domain.ErrInvalidCredentials,
+		},
+		{
+			name:     "user not found",
+			username: "nobody",
+			password: "pass",
+			setupMock: func(storage *mocks.Storage) {
+				storage.On("GetByUsername", mock.Anything, "nobody").Return(domain.User{}, domain.ErrUserNotFound)
+			},
+			wantErr: domain.ErrInvalidCredentials,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			storage := mocks.NewStorage(t)
+			oauthStorage := mocks.NewOAuthStorage(t)
+			txManager := mocks.NewTxManager(t)
+			tt.setupMock(storage)
+
+			token, err := newService(storage, oauthStorage, txManager).Login(context.Background(), tt.username, tt.password)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.Empty(t, token)
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotEmpty(t, token)
+		})
+	}
 }
 
-func TestLoginByTelegram_ExistingUser(t *testing.T) {
+func TestLoginByTelegram(t *testing.T) {
 	t.Parallel()
 
-	storage := newFakeStorage()
-	existing := domain.User{ID: uuid.NewV7(), Username: "vasya", Role: domain.RoleUser}
-	storage.byOAuth[domain.ProviderTelegram+":777"] = existing
+	const tgUserID int64 = 123456789
 
-	svc := New(jwt.New("secret"), storage, testBotToken, 24*time.Hour)
+	newInitData := func(botToken string, authDate int64) string {
+		userJSON := fmt.Sprintf(`{"id":%d,"first_name":"A","username":"alice"}`, tgUserID)
+		params := map[string]string{
+			"auth_date": fmt.Sprintf("%d", authDate),
+			"user":      userJSON,
+		}
 
-	token, user, _, err := svc.LoginByTelegram(context.Background(), validInitData(t))
-	require.NoError(t, err)
-	require.NotEmpty(t, token)
-	require.Equal(t, existing.ID, user.ID)
-	require.Equal(t, 0, storage.oauthCreated)
-}
+		pairs := make([]string, 0, len(params))
+		for k, v := range params {
+			pairs = append(pairs, k+"="+v)
+		}
+		sort.Strings(pairs)
+		dataCheckString := strings.Join(pairs, "\n")
 
-func TestLoginByTelegram_BadSignature(t *testing.T) {
-	t.Parallel()
+		secret := hmac.New(sha256.New, []byte("WebAppData"))
+		secret.Write([]byte(botToken))
 
-	storage := newFakeStorage()
-	svc := New(jwt.New("secret"), storage, testBotToken, 24*time.Hour)
+		sig := hmac.New(sha256.New, secret.Sum(nil))
+		sig.Write([]byte(dataCheckString))
 
-	_, _, _, err := svc.LoginByTelegram(context.Background(), strings.ReplaceAll(validInitData(t), "Vasya", "Hacker"))
-	require.ErrorIs(t, err, domain.ErrInvalidInitData)
-	require.Equal(t, 0, storage.oauthCreated)
-}
+		params["hash"] = hex.EncodeToString(sig.Sum(nil))
 
-func TestLoginByTelegram_NoUsernameFallback(t *testing.T) {
-	t.Parallel()
+		pairs = pairs[:0]
+		for k, v := range params {
+			pairs = append(pairs, k+"="+v)
+		}
+		sort.Strings(pairs)
 
-	storage := newFakeStorage()
-	svc := New(jwt.New("secret"), storage, testBotToken, 24*time.Hour)
+		return strings.Join(pairs, "&")
+	}
 
-	initData := signInitData(t, testBotToken, map[string]string{
-		"auth_date": strconv.FormatInt(time.Now().Unix(), 10),
-		"user":      `{"id":999,"first_name":"Petya"}`,
-	})
+	existing := domain.User{Username: "alice", Role: domain.RoleUser}
 
-	_, user, _, err := svc.LoginByTelegram(context.Background(), initData)
-	require.NoError(t, err)
-	require.Equal(t, "tg_999", user.Username)
+	tests := []struct {
+		name      string
+		initData  string
+		setupMock func(*mocks.Storage, *mocks.OAuthStorage, *mocks.TxManager)
+		wantErr   error
+	}{
+		{
+			name:     "existing oauth connection",
+			initData: newInitData(testBotToken, time.Now().Unix()),
+			setupMock: func(storage *mocks.Storage, _ *mocks.OAuthStorage, _ *mocks.TxManager) {
+				storage.On("GetUserByOAuth", mock.Anything, domain.ProviderTelegram, fmt.Sprint(tgUserID)).
+					Return(existing, nil)
+			},
+		},
+		{
+			name:     "new user creates user and connection in tx",
+			initData: newInitData(testBotToken, time.Now().Unix()),
+			setupMock: func(storage *mocks.Storage, oauthStorage *mocks.OAuthStorage, txManager *mocks.TxManager) {
+				storage.On("GetUserByOAuth", mock.Anything, domain.ProviderTelegram, fmt.Sprint(tgUserID)).
+					Return(domain.User{}, domain.ErrUserNotFound)
+				txManager.On("Do", mock.Anything, mock.Anything).
+					Run(func(args mock.Arguments) {
+						fn, ok := args.Get(1).(func(context.Context) error)
+						require.True(t, ok)
+						require.NoError(t, fn(context.Background()))
+					}).Return(nil)
+				storage.On("CreateUser", mock.Anything, mock.MatchedBy(func(u domain.User) bool {
+					return u.Username == "alice" && u.Role == domain.RoleUser
+				})).Return(nil)
+				oauthStorage.On("CreateConnection", mock.Anything, mock.Anything).Return(nil)
+			},
+		},
+		{
+			name:      "invalid signature",
+			initData:  newInitData("other-token", time.Now().Unix()),
+			setupMock: func(_ *mocks.Storage, _ *mocks.OAuthStorage, _ *mocks.TxManager) {},
+			wantErr:   domain.ErrInvalidInitData,
+		},
+		{
+			name:      "expired auth_date",
+			initData:  newInitData(testBotToken, time.Now().Add(-48*time.Hour).Unix()),
+			setupMock: func(_ *mocks.Storage, _ *mocks.OAuthStorage, _ *mocks.TxManager) {},
+			wantErr:   domain.ErrInitDataExpired,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			storage := mocks.NewStorage(t)
+			oauthStorage := mocks.NewOAuthStorage(t)
+			txManager := mocks.NewTxManager(t)
+			tt.setupMock(storage, oauthStorage, txManager)
+
+			result, err := newService(storage, oauthStorage, txManager).
+				LoginByTelegram(context.Background(), tt.initData)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotEmpty(t, result.Token)
+			require.NotNil(t, result.TelegramUser)
+			require.Equal(t, tgUserID, result.TelegramUser.ID)
+		})
+	}
 }

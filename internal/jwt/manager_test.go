@@ -10,9 +10,6 @@ import (
 	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
-func ptr(s string) *string {
-	return &s
-}
 
 func TestManagerGenerateToken(t *testing.T) {
 	t.Parallel()
@@ -27,8 +24,8 @@ func TestManagerGenerateToken(t *testing.T) {
 			user: domain.User{
 				ID:           uuid.NewV7(),
 				Username:     "test",
-				Email:        ptr("test@example.com"),
-				PasswordHash: ptr("test"),
+				Email:        "test@example.com",
+				Password:     "test",
 			},
 		},
 	}
@@ -57,8 +54,8 @@ func TestManagerParseToken(t *testing.T) {
 			user: domain.User{
 				ID:           uid,
 				Username:     "test",
-				Email:        ptr("test@example.com"),
-				PasswordHash: ptr("test"),
+				Email:        "test@example.com",
+				Password:     "test",
 				Role:         domain.RoleUser,
 			},
 			want: &UserClaims{
