@@ -55,7 +55,7 @@ func main() {
 	usersStorage := users.New(connMng)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
-	authSvc := authService.New(jwtManager, usersStorage)
+	authSvc := authService.New(jwtManager, usersStorage, cfg.TelegramBotToken, cfg.InitDataMaxAge)
 
 	authHndlr := authHandler.New(authSvc)
 

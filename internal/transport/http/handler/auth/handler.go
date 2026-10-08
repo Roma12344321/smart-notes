@@ -3,6 +3,7 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 
 type Service interface {
 	Login(ctx context.Context, username, password string) (string, error)
+	LoginByTelegram(ctx context.Context, initData string) (string, domain.User, *domain.TelegramUser, error)
 	Registration(ctx context.Context, username, email, password string) error
 }
 
@@ -108,4 +110,74 @@ func (h *Handler) Registration(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, common.Response{Data: "Ok"})
+}
+
+type TelegramUserResponse struct {
+	ID        string  `json:"id"`
+	Username  string  `json:"username"`
+	FirstName string  `json:"firstName,omitempty"`
+	PhotoURL  string  `json:"photoUrl,omitempty"`
+	Email     *string `json:"email,omitempty"`
+}
+
+type TelegramLoginResponse struct {
+	Token string               `json:"token"`
+	User  TelegramUserResponse `json:"user"`
+}
+
+type telegramLoginRequest struct {
+	InitData string `json:"initData"`
+}
+
+// Telegram выполняет вход пользователя по initData мини-аппа
+// @Summary      Вход через Telegram
+// @Description  Аутентификация по подписанному initData Telegram WebApp
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        initData  body      telegramLoginRequest  true  "initData мини-аппа"
+// @Success      200       {object}  common.Response{data=TelegramLoginResponse} "Успешный вход"
+// @Failure      400       {object}  common.Response                             "Пустой initData"
+// @Failure      401       {object}  common.Response                             "Невалидная подпись initData"
+// @Failure      500       {object}  common.Response                             "Внутренняя ошибка сервера"
+// @Router       /api/v1/auth/telegram [post]
+func (h *Handler) Telegram(c *echo.Context) error {
+	initData := c.FormValue("initData")
+
+	if initData == "" {
+		var req telegramLoginRequest
+		if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
+			return common.BadRequestError(err)
+		}
+
+		initData = req.InitData
+	}
+
+	if initData == "" {
+		return common.BadRequestError(errors.New("initData is empty"))
+	}
+
+	token, user, tgUser, err := h.service.LoginByTelegram(c.Request().Context(), initData)
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidInitData) || errors.Is(err, domain.ErrInitDataExpired) ||
+			errors.Is(err, domain.ErrInitDataNoUser) || errors.Is(err, domain.ErrInitDataNoHash) ||
+			errors.Is(err, domain.ErrTelegramNoUserID) {
+			return common.UnauthorizedError(err)
+		}
+
+		return common.InternalServerError(err)
+	}
+
+	response := TelegramLoginResponse{
+		Token: token,
+		User: TelegramUserResponse{
+			ID:        user.ID.String(),
+			Username:  user.Username,
+			Email:     user.Email,
+			FirstName: tgUser.FirstName,
+			PhotoURL:  tgUser.PhotoURL,
+		},
+	}
+
+	return c.JSON(http.StatusOK, common.Response{Data: response})
 }

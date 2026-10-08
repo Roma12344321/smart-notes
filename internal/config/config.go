@@ -30,7 +30,9 @@ type Config struct {
 	}
 	Postgres Postgres
 
-	JWTSecret string `envconfig:"JWT_SECRET" required:"true"`
+	JWTSecret        string        `envconfig:"JWT_SECRET" required:"true"`
+	TelegramBotToken string        `envconfig:"TELEGRAM_BOT_TOKEN" required:"true"`
+	InitDataMaxAge   time.Duration `envconfig:"INITDATA_MAX_AGE" default:"24h"`
 }
 
 type Logger struct {

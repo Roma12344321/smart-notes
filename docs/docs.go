@@ -164,6 +164,70 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/api/v1/auth/telegram": {
+            "post": {
+                "description": "Аутентификация по подписанному initData Telegram WebApp",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Вход через Telegram",
+                "parameters": [
+                    {
+                        "description": "initData мини-аппа",
+                        "name": "initData",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.telegramLoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Успешный вход",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/common.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.TelegramLoginResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Пустой initData",
+                        "schema": {
+                            "$ref": "#/definitions/common.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Невалидная подпись initData",
+                        "schema": {
+                            "$ref": "#/definitions/common.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "$ref": "#/definitions/common.Response"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -171,6 +235,45 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.TelegramLoginResponse": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                },
+                "user": {
+                    "$ref": "#/definitions/auth.TelegramUserResponse"
+                }
+            }
+        },
+        "auth.TelegramUserResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "firstName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "photoUrl": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.telegramLoginRequest": {
+            "type": "object",
+            "properties": {
+                "initData": {
                     "type": "string"
                 }
             }
@@ -187,17 +290,7 @@ const docTemplate = `{
                 }
             }
         }
-    },
-    "x-servers": [
-        {
-            "description": "Локальный сервер",
-            "url": "http://localhost:9090"
-        },
-        {
-            "description": "Dev окружение",
-            "url": "https://smartnotes,dev,myartifacts.ru"
-        }
-    ]
+    }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it

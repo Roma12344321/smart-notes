@@ -36,11 +36,16 @@ type UserClaims struct {
 
 //nolint:modernize
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
+	email := ""
+	if user.Email != nil {
+		email = *user.Email
+	}
+
 	claims := UserClaims{
 		UserID:   user.ID.String(),
 		Username: user.Username,
 		Role:     string(user.Role),
-		Email:    user.Email,
+		Email:    email,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenLifetime)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
