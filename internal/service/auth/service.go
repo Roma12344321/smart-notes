@@ -1,6 +1,5 @@
+//go:generate mockgen -source=./service.go -destination=./mocks/mocks.go -package mocks
 package auth
-
-//go:generate go run github.com/vektra/mockery/v3@v3.8.0 --config ../../../.mockery.yaml
 
 import (
 	"context"
@@ -19,7 +18,6 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/jwt"
-	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/oauth-connections"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
@@ -30,7 +28,7 @@ type Storage interface {
 }
 
 type OAuthStorage interface {
-	CreateConnection(ctx context.Context, connection oauthconnections.Connection) error
+	CreateConnection(ctx context.Context, connection domain.Connection) error
 }
 
 type TxManager interface {
@@ -152,7 +150,7 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 	}
 	span.SetAttributes(attribute.Stringer("userID", user.ID))
 
-	connection := oauthconnections.Connection{
+	connection := domain.Connection{
 		ID:             uuid.NewV7(),
 		UserID:         user.ID,
 		Provider:       domain.ProviderTelegram,
@@ -173,8 +171,7 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 	return s.generateToken(span, user, tgUser)
 }
 
-//nolint:lll
-func (s *Service) createUserWithConnection(ctx context.Context, user domain.User, connection oauthconnections.Connection) error {
+func (s *Service) createUserWithConnection(ctx context.Context, user domain.User, connection domain.Connection) error {
 	ctx, span := otel.Tracer("auth.Service").Start(
 		ctx,
 		"createUserWithConnection",

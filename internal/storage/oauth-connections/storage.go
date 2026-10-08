@@ -3,30 +3,19 @@ package oauthconnections
 import (
 	"context"
 	"fmt"
-	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/800-lbs/smart-notes/internal/domain"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/tx-manager"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
 type ConnManager interface {
 	GetConn() *pgxpool.Pool
-}
-
-type Connection struct {
-	ID             uuid.UUID
-	UserID         uuid.UUID
-	Provider       string
-	ProviderUserID string
-	AccessToken    *string
-	RefreshToken   *string
-	CreatedAt      time.Time
 }
 
 type Storage struct {
@@ -38,7 +27,7 @@ func New(connManager ConnManager) *Storage {
 }
 
 //nolint:lll
-func (s *Storage) CreateConnection(ctx context.Context, connection Connection) error {
+func (s *Storage) CreateConnection(ctx context.Context, connection domain.Connection) error {
 	ctx, span := otel.Tracer("oauthconnections.Storage").Start(
 		ctx,
 		"CreateConnection",

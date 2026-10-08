@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/800-lbs/smart-notes/internal/config"
@@ -23,7 +23,7 @@ import (
 
 const testBotToken = "test-bot-token"
 
-func newService(storage *mocks.Storage, oauthStorage *mocks.OAuthStorage, txManager *mocks.TxManager) *Service {
+func newService(storage *mocks.MockStorage, oauthStorage *mocks.MockOAuthStorage, txManager *mocks.MockTxManager) *Service {
 	return New(jwt.New("secret"), storage, oauthStorage, txManager, &config.Config{
 		TelegramBotToken: testBotToken,
 		InitDataMaxAge:   24 * time.Hour,
@@ -42,15 +42,17 @@ func TestLogin(t *testing.T) {
 		name      string
 		username  string
 		password  string
-		setupMock func(*mocks.Storage)
+		setupMock func(*mocks.MockStorage)
 		wantErr   error
 	}{
 		{
 			name:     "success",
 			username: "alice",
 			password: "pass",
-			setupMock: func(storage *mocks.Storage) {
-				storage.On("GetByUsername", mock.Anything, "alice").Return(user, nil)
+			setupMock: func(storage *mocks.MockStorage) {
+				storage.EXPECT().
+					GetByUsername(gomock.Any(), "alice").
+					Return(user, nil)
 			},
 			wantErr: nil,
 		},
@@ -58,8 +60,10 @@ func TestLogin(t *testing.T) {
 			name:     "wrong password",
 			username: "alice",
 			password: "wrong",
-			setupMock: func(storage *mocks.Storage) {
-				storage.On("GetByUsername", mock.Anything, "alice").Return(user, nil)
+			setupMock: func(storage *mocks.MockStorage) {
+				storage.EXPECT().
+					GetByUsername(gomock.Any(), "alice").
+					Return(user, nil)
 			},
 			wantErr: domain.ErrInvalidCredentials,
 		},
@@ -67,8 +71,10 @@ func TestLogin(t *testing.T) {
 			name:     "user not found",
 			username: "nobody",
 			password: "pass",
-			setupMock: func(storage *mocks.Storage) {
-				storage.On("GetByUsername", mock.Anything, "nobody").Return(domain.User{}, domain.ErrUserNotFound)
+			setupMock: func(storage *mocks.MockStorage) {
+				storage.EXPECT().
+					GetByUsername(gomock.Any(), "nobody").
+					Return(domain.User{}, domain.ErrUserNotFound)
 			},
 			wantErr: domain.ErrInvalidCredentials,
 		},
@@ -78,9 +84,10 @@ func TestLogin(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			storage := mocks.NewStorage(t)
-			oauthStorage := mocks.NewOAuthStorage(t)
-			txManager := mocks.NewTxManager(t)
+			ctrl := gomock.NewController(t)
+			storage := mocks.NewMockStorage(ctrl)
+			oauthStorage := mocks.NewMockOAuthStorage(ctrl)
+			txManager := mocks.NewMockTxManager(ctrl)
 			tt.setupMock(storage)
 
 			token, err := newService(storage, oauthStorage, txManager).Login(context.Background(), tt.username, tt.password)
@@ -138,45 +145,53 @@ func TestLoginByTelegram(t *testing.T) {
 	tests := []struct {
 		name      string
 		initData  string
-		setupMock func(*mocks.Storage, *mocks.OAuthStorage, *mocks.TxManager)
+		setupMock func(*mocks.MockStorage, *mocks.MockOAuthStorage, *mocks.MockTxManager)
 		wantErr   error
 	}{
 		{
 			name:     "existing oauth connection",
 			initData: newInitData(testBotToken, time.Now().Unix()),
-			setupMock: func(storage *mocks.Storage, _ *mocks.OAuthStorage, _ *mocks.TxManager) {
-				storage.On("GetUserByOAuth", mock.Anything, domain.ProviderTelegram, fmt.Sprint(tgUserID)).
+			setupMock: func(storage *mocks.MockStorage, _ *mocks.MockOAuthStorage, _ *mocks.MockTxManager) {
+				storage.EXPECT().
+					GetUserByOAuth(gomock.Any(), domain.ProviderTelegram, fmt.Sprint(tgUserID)).
 					Return(existing, nil)
 			},
 		},
 		{
 			name:     "new user creates user and connection in tx",
 			initData: newInitData(testBotToken, time.Now().Unix()),
-			setupMock: func(storage *mocks.Storage, oauthStorage *mocks.OAuthStorage, txManager *mocks.TxManager) {
-				storage.On("GetUserByOAuth", mock.Anything, domain.ProviderTelegram, fmt.Sprint(tgUserID)).
+			setupMock: func(storage *mocks.MockStorage, oauthStorage *mocks.MockOAuthStorage, txManager *mocks.MockTxManager) {
+				storage.EXPECT().
+					GetUserByOAuth(gomock.Any(), domain.ProviderTelegram, fmt.Sprint(tgUserID)).
 					Return(domain.User{}, domain.ErrUserNotFound)
-				txManager.On("Do", mock.Anything, mock.Anything).
-					Run(func(args mock.Arguments) {
-						fn, ok := args.Get(1).(func(context.Context) error)
-						require.True(t, ok)
-						require.NoError(t, fn(context.Background()))
-					}).Return(nil)
-				storage.On("CreateUser", mock.Anything, mock.MatchedBy(func(u domain.User) bool {
-					return u.Username == "alice" && u.Role == domain.RoleUser
-				})).Return(nil)
-				oauthStorage.On("CreateConnection", mock.Anything, mock.Anything).Return(nil)
+
+				txManager.EXPECT().
+					Do(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, fn func(context.Context) error) error {
+						return fn(ctx)
+					})
+
+				storage.EXPECT().
+					CreateUser(gomock.Any(), gomock.Cond(func(u domain.User) bool {
+						return u.Username == "alice" && u.Role == domain.RoleUser
+					})).
+					Return(nil)
+
+				oauthStorage.EXPECT().
+					CreateConnection(gomock.Any(), gomock.Any()).
+					Return(nil)
 			},
 		},
 		{
 			name:      "invalid signature",
 			initData:  newInitData("other-token", time.Now().Unix()),
-			setupMock: func(_ *mocks.Storage, _ *mocks.OAuthStorage, _ *mocks.TxManager) {},
+			setupMock: func(_ *mocks.MockStorage, _ *mocks.MockOAuthStorage, _ *mocks.MockTxManager) {},
 			wantErr:   domain.ErrInvalidInitData,
 		},
 		{
 			name:      "expired auth_date",
 			initData:  newInitData(testBotToken, time.Now().Add(-48*time.Hour).Unix()),
-			setupMock: func(_ *mocks.Storage, _ *mocks.OAuthStorage, _ *mocks.TxManager) {},
+			setupMock: func(_ *mocks.MockStorage, _ *mocks.MockOAuthStorage, _ *mocks.MockTxManager) {},
 			wantErr:   domain.ErrInitDataExpired,
 		},
 	}
@@ -185,9 +200,10 @@ func TestLoginByTelegram(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			storage := mocks.NewStorage(t)
-			oauthStorage := mocks.NewOAuthStorage(t)
-			txManager := mocks.NewTxManager(t)
+			ctrl := gomock.NewController(t)
+			storage := mocks.NewMockStorage(ctrl)
+			oauthStorage := mocks.NewMockOAuthStorage(ctrl)
+			txManager := mocks.NewMockTxManager(ctrl)
 			tt.setupMock(storage, oauthStorage, txManager)
 
 			result, err := newService(storage, oauthStorage, txManager).
