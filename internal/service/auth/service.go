@@ -44,7 +44,6 @@ type Service struct {
 	telegramBotToken string
 }
 
-//nolint:lll
 func New(
 	cfg *config.Config,
 	jwtManager *jwt.Manager,

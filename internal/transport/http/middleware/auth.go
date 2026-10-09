@@ -10,7 +10,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/transport/http/common"
 )
 
-var errBearerHeaderIsEmpty = errors.New("Bearer header is empty")
+var errBearerHeaderIsEmpty = errors.New("bearer header is empty")
 
 type AuthMiddleware struct {
 	jwtManager *jwt.Manager
@@ -24,6 +24,7 @@ func (m *AuthMiddleware) Middleware() echo.MiddlewareFunc {
 	return m.middleware
 }
 
+//nolint:varnamelen
 func (m *AuthMiddleware) middleware(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		bearerToken := c.Request().Header.Get(echo.HeaderAuthorization)

@@ -23,5 +23,10 @@ func AuthFromContext(c *echo.Context) (*AuthContext, error) {
 		return nil, ErrEmptyAuthContext
 	}
 
-	return authCtx.(*AuthContext), nil
+	result, ok := authCtx.(*AuthContext)
+	if !ok {
+		return nil, ErrEmptyAuthContext
+	}
+
+	return result, nil
 }
