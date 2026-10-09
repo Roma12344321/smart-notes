@@ -53,12 +53,11 @@ func main() {
 	}
 	defer connMng.Close()
 
+	txManager := txmanager.New(connMng)
 	usersStorage := users.New(connMng)
+	oauthStorage := oauthconnections.New(connMng)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
-	oauthStorage := oauthconnections.New(connMng)
-	txManager := txmanager.New(connMng)
-
 	authSvc := authService.New(jwtManager, usersStorage, oauthStorage, txManager, cfg)
 
 	authHndlr := authHandler.New(authSvc)
