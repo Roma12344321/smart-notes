@@ -24,10 +24,10 @@ import (
 const testBotToken = "test-bot-token"
 
 func newService(storage *mocks.MockStorage, oauthStorage *mocks.MockOAuthStorage, txManager *mocks.MockTxManager) *Service {
-	return New(jwt.New("secret"), storage, oauthStorage, txManager, &config.Config{
+	return New(&config.Config{
 		TelegramBotToken: testBotToken,
 		InitDataMaxAge:   24 * time.Hour,
-	})
+	}, jwt.New("secret"), storage, oauthStorage, txManager)
 }
 
 func TestLogin(t *testing.T) {

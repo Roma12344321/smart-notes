@@ -58,7 +58,7 @@ func main() {
 	oauthStorage := oauthconnections.New(connMng)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
-	authSvc := authService.New(jwtManager, usersStorage, oauthStorage, txManager, cfg)
+	authSvc := authService.New(cfg, jwtManager, usersStorage, oauthStorage, txManager)
 
 	authHndlr := authHandler.New(authSvc)
 

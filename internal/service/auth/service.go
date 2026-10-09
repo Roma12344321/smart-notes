@@ -36,16 +36,30 @@ type TxManager interface {
 }
 
 type Service struct {
-	jwtManager   *jwt.Manager
-	storage      Storage
-	oauthStorage OAuthStorage
-	txManager    TxManager
-	cfg          *config.Config
+	jwtManager       *jwt.Manager
+	storage          Storage
+	oauthStorage     OAuthStorage
+	txManager        TxManager
+	initDataMaxAge   time.Duration
+	telegramBotToken string
 }
 
 //nolint:lll
-func New(jwtManager *jwt.Manager, storage Storage, oauthStorage OAuthStorage, txManager TxManager, cfg *config.Config) *Service {
-	return &Service{jwtManager: jwtManager, storage: storage, oauthStorage: oauthStorage, txManager: txManager, cfg: cfg}
+func New(
+	cfg *config.Config,
+	jwtManager *jwt.Manager,
+	storage Storage,
+	oauthStorage OAuthStorage,
+	txManager TxManager,
+) *Service {
+	return &Service{
+		jwtManager:       jwtManager,
+		storage:          storage,
+		oauthStorage:     oauthStorage,
+		txManager:        txManager,
+		initDataMaxAge:   cfg.InitDataMaxAge,
+		telegramBotToken: cfg.TelegramBotToken,
+	}
 }
 
 func (s *Service) Login(ctx context.Context, username, password string) (string, error) {
@@ -119,7 +133,7 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 	ctx, span := otel.Tracer("auth.Service").Start(ctx, "LoginByTelegram")
 	defer span.End()
 
-	tgUser, err := telegram.VerifyInitData(initData, s.cfg.TelegramBotToken, s.cfg.InitDataMaxAge)
+	tgUser, err := telegram.VerifyInitData(initData, s.telegramBotToken, s.initDataMaxAge)
 	if err != nil {
 		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("verify initData: %w", err))
 	}
