@@ -114,11 +114,11 @@ func (h *Handler) Registration(c *echo.Context) error {
 }
 
 type TelegramUserResponse struct {
-	ID        string `json:"id"`
-	Username  string `json:"username"`
-	FirstName string `json:"firstName,omitempty"`
-	PhotoURL  string `json:"photoUrl,omitempty"`
-	Email     string `json:"email,omitempty"`
+	ID        string  `json:"id"`
+	Username  string  `json:"username"`
+	FirstName string  `json:"firstName,omitempty"`
+	PhotoURL  string  `json:"photoUrl,omitempty"`
+	Email     *string `json:"email,omitempty"`
 }
 
 type TelegramLoginResponse struct {

@@ -96,7 +96,7 @@ func (s *Service) Registration(ctx context.Context, username, email, password st
 	err = s.storage.CreateUser(ctx, domain.User{
 		ID:        userID,
 		Username:  username,
-		Email:     email,
+		Email:     &email,
 		Password:  string(passwordHash),
 		Role:      domain.RoleUser,
 		CreatedAt: time.Now(),
@@ -130,7 +130,12 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 
 	user, err := s.storage.GetUserByOAuth(ctx, domain.ProviderTelegram, providerUserID)
 	if err == nil {
-		return s.generateToken(span, user, tgUser)
+		token, err := s.jwtManager.GenerateToken(user)
+		if err != nil {
+			return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
+		}
+
+		return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 	}
 
 	if !errors.Is(err, domain.ErrUserNotFound) {
@@ -151,7 +156,6 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 	span.SetAttributes(attribute.Stringer("userID", user.ID))
 
 	connection := domain.Connection{
-		ID:             uuid.NewV7(),
 		UserID:         user.ID,
 		Provider:       domain.ProviderTelegram,
 		ProviderUserID: providerUserID,
@@ -168,7 +172,12 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("create user with oauth connection %w", err))
 	}
 
-	return s.generateToken(span, user, tgUser)
+	token, err := s.jwtManager.GenerateToken(user)
+	if err != nil {
+		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
+	}
+
+	return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 }
 
 func (s *Service) createUserWithConnection(ctx context.Context, user domain.User, connection domain.Connection) error {
@@ -195,13 +204,4 @@ func (s *Service) createUserWithConnection(ctx context.Context, user domain.User
 	}
 
 	return nil
-}
-
-func (s *Service) generateToken(span trace.Span, user domain.User, tgUser *telegram.User) (TelegramLoginResult, error) {
-	token, err := s.jwtManager.GenerateToken(user)
-	if err != nil {
-		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
-	}
-
-	return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 }

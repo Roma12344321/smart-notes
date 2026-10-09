@@ -37,8 +37,8 @@ func (s *Storage) CreateConnection(ctx context.Context, connection domain.Connec
 	defer span.End()
 
 	_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
-		Exec(ctx, "INSERT INTO oauth_connections(id, user_id, provider, provider_user_id, access_token, refresh_token, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-			connection.ID, connection.UserID, connection.Provider, connection.ProviderUserID, connection.AccessToken, connection.RefreshToken, connection.CreatedAt)
+		Exec(ctx, "INSERT INTO oauth_connections(user_id, provider, provider_user_id, access_token, refresh_token, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+			connection.UserID, connection.Provider, connection.ProviderUserID, connection.AccessToken, connection.RefreshToken, connection.CreatedAt)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("CreateConnection: %w", err))
 	}

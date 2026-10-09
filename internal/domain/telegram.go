@@ -15,7 +15,6 @@ var (
 )
 
 type Connection struct {
-	ID             uuid.UUID
 	UserID         uuid.UUID
 	Provider       string
 	ProviderUserID string

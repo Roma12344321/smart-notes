@@ -44,7 +44,7 @@ func (s *Storage) GetByUsername(ctx context.Context, username string) (domain.Us
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.User{}, tracing.AddErrorToSpan(span, domain.ErrUserNotFound)
+			return domain.User{}, domain.ErrUserNotFound
 		}
 
 		return domain.User{}, tracing.AddErrorToSpan(span, fmt.Errorf("GetByUsername: %w", err))
@@ -69,7 +69,7 @@ func (s *Storage) GetUserByOAuth(ctx context.Context, provider, providerUserID s
 		Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.Role, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.User{}, tracing.AddErrorToSpan(span, domain.ErrUserNotFound)
+			return domain.User{}, domain.ErrUserNotFound
 		}
 
 		return domain.User{}, tracing.AddErrorToSpan(span, fmt.Errorf("GetUserByOAuth: %w", err))
@@ -97,7 +97,7 @@ func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 	}
 
 	if cmd.RowsAffected() == 0 {
-		return tracing.AddErrorToSpan(span, domain.ErrUserAlreadyExists)
+		return domain.ErrUserAlreadyExists
 	}
 
 	return nil

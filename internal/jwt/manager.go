@@ -28,24 +28,22 @@ func New(secretKey string) *Manager {
 type UserClaims struct {
 	jwt.RegisteredClaims
 
-	UserID   string `json:"userID"`
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
+	UserID   string  `json:"userID"`
+	Username string  `json:"username"`
+	Email    *string `json:"email,omitempty"`
+	Role     string  `json:"role"`
 }
 
 //nolint:modernize
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
 	claims := UserClaims{
-		UserID:   user.ID.String(),
-		Username: user.Username,
-		Role:     string(user.Role),
-		Email:    user.Email,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenLifetime)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Subject:   user.ID.String(),
-		},
+		UserID:    user.ID.String(),
+		Username:  user.Username,
+		Role:      string(user.Role),
+		Email:     user.Email,
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenLifetime)),
+		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		Subject:   user.ID.String(),
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
