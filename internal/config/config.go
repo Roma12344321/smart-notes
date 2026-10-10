@@ -33,7 +33,7 @@ type Config struct {
 	}
 	Garage struct {
 		Endpoint  string `envconfig:"GARAGE_ENDPOINT" default:"http://localhost:3900"`
-		Region    string `envconfig:"GARAGE_REGION" default:"s3"`
+		Region    string `envconfig:"GARAGE_REGION" default:"garage"`
 		Bucket    string `envconfig:"GARAGE_BUCKET" required:"true"`
 		AccessKey string `envconfig:"GARAGE_ACCESS_KEY" required:"true"`
 		SecretKey string `envconfig:"GARAGE_SECRET_KEY" required:"true"`
