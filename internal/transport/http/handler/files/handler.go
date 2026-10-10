@@ -60,7 +60,7 @@ type UploadResponse struct {
 // @Accept       multipart/form-data
 // @Produce      json
 // @Param        file  formData  file  true  "Файл для загрузки"
-// @Success      201   {object}  common.Response{data=UploadResponse} "Файл загружен"
+// @Success      200   {object}  common.Response{data=UploadResponse} "Файл загружен"
 // @Failure      400   {object}  common.Response                     "Файл отсутствует, слишком большой или пустое имя"
 // @Failure      401   {object}  common.Response                     "Не авторизован"
 // @Failure      500   {object}  common.Response                     "Внутренняя ошибка сервера"
@@ -107,7 +107,7 @@ func (h *Handler) Upload(c *echo.Context) error {
 		return common.InternalServerError(err)
 	}
 
-	return c.JSON(http.StatusCreated, common.Response{Data: UploadResponse{FileID: fileID.String()}})
+	return c.JSON(http.StatusOK, common.Response{Data: UploadResponse{FileID: fileID.String()}})
 }
 
 func validFileName(name string) (string, error) {

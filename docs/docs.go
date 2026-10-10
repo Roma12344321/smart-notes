@@ -257,7 +257,7 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "201": {
+                    "200": {
                         "description": "Файл загружен",
                         "schema": {
                             "allOf": [
