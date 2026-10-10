@@ -50,7 +50,7 @@ func New(cfg *config.Config, service Service) *Handler {
 }
 
 type UploadResponse struct {
-	FileID string `json:"fileId"`
+	FileID string `json:"fileID"`
 }
 
 // Upload загружает файл в объектное хранилище
