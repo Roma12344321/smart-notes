@@ -25,9 +25,9 @@ type Storage struct {
 
 func New(ctx context.Context, cfg *config.Config) (*Storage, error) {
 	s3Cfg, err := awsconfig.LoadDefaultConfig(ctx,
-		awsconfig.WithRegion(cfg.Garage.Region),
+		awsconfig.WithRegion(cfg.S3.Region),
 		awsconfig.WithCredentialsProvider(
-			credentials.NewStaticCredentialsProvider(cfg.Garage.AccessKey, cfg.Garage.SecretKey, ""),
+			credentials.NewStaticCredentialsProvider(cfg.S3.AccessKey, cfg.S3.SecretKey, ""),
 		),
 	)
 	if err != nil {
@@ -35,11 +35,11 @@ func New(ctx context.Context, cfg *config.Config) (*Storage, error) {
 	}
 
 	s3Client := s3.NewFromConfig(s3Cfg, func(o *s3.Options) {
-		o.BaseEndpoint = aws.String(cfg.Garage.Endpoint)
+		o.BaseEndpoint = aws.String(cfg.S3.Endpoint)
 		o.UsePathStyle = true
 	})
 
-	return &Storage{client: s3Client, bucket: cfg.Garage.Bucket}, nil
+	return &Storage{client: s3Client, bucket: cfg.S3.Bucket}, nil
 }
 
 func (s *Storage) UploadStream(

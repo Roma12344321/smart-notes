@@ -31,12 +31,12 @@ type Config struct {
 	Files struct {
 		MaxUploadSize int64 `envconfig:"FILES_MAX_UPLOAD_SIZE" default:"10485760"`
 	}
-	Garage struct {
-		Endpoint  string `envconfig:"GARAGE_ENDPOINT" default:"http://localhost:3900"`
-		Region    string `envconfig:"GARAGE_REGION" default:"garage"`
-		Bucket    string `envconfig:"GARAGE_BUCKET" required:"true"`
-		AccessKey string `envconfig:"GARAGE_ACCESS_KEY" required:"true"`
-		SecretKey string `envconfig:"GARAGE_SECRET_KEY" required:"true"`
+	S3 struct {
+		Endpoint  string `envconfig:"S3_ENDPOINT" default:"http://localhost:3900"`
+		Region    string `envconfig:"S3_REGION" default:"garage"`
+		Bucket    string `envconfig:"S3_BUCKET" required:"true"`
+		AccessKey string `envconfig:"S3_ACCESS_KEY" required:"true"`
+		SecretKey string `envconfig:"S3_SECRET_KEY" required:"true"`
 	}
 	Postgres Postgres
 
