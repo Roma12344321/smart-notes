@@ -70,12 +70,20 @@ func (s *Storage) AttachToNote(ctx context.Context, userID, noteID uuid.UUID, fi
 
 	const query = `
 		UPDATE files
-		SET note_id = $1, status = 'attached'
-		WHERE user_id = $2
-		  AND id = ANY($3::uuid[])
-		  AND status = 'pending'`
+		SET note_id = $1, status = $2
+		WHERE user_id = $3
+		  AND id = ANY($4::uuid[])
+		  AND status = $5`
 
-	cmd, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Exec(ctx, query, noteID, userID, fileIDs)
+	cmd, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Exec(
+		ctx,
+		query,
+		noteID,
+		domain.FileStatusAttached,
+		userID,
+		fileIDs,
+		domain.FileStatusPending,
+	)
 	if err != nil {
 		return 0, tracing.AddErrorToSpan(span, fmt.Errorf("attach files query: %w", err))
 	}
