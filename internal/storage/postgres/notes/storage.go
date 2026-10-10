@@ -43,7 +43,7 @@ func (s *Storage) CreateNote(ctx context.Context, note domain.Note) error {
 		VALUES ($1, $2, $3, $4, $5, $6)`
 
 	_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
-		Exec(ctx, query, note.ID, note.UserID, note.Name, note.Text, note.CreatedAt, note.UpdatedAt).
+		Exec(ctx, query, note.ID, note.UserID, note.Name, note.Text, note.CreatedAt, note.UpdatedAt)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateNote: %w", err))
 	}
