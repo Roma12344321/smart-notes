@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/IBM/sarama"
@@ -20,8 +21,9 @@ import (
 const (
 	retryBackoff = 250 * time.Millisecond
 
-	headerEventType = "eventType"
-	headerEventID   = "eventID"
+	headerEventType     = "eventType"
+	headerEventID       = "eventID"
+	headerSchemaVersion = "schemaVersion"
 )
 
 type Producer struct {
@@ -56,10 +58,15 @@ func NewProducer(cfg *config.Config) (*Producer, error) {
 }
 
 func (p *Producer) Publish(ctx context.Context, topic string, key string, data any) error {
-	return p.PublishEvent(ctx, topic, key, "", "", data)
+	return p.PublishEvent(ctx, topic, key, "", "", 0, data)
 }
 
-func (p *Producer) PublishEvent(ctx context.Context, topic, key, eventType, eventID string, data any) error {
+func (p *Producer) PublishEvent(
+	ctx context.Context,
+	topic, key, eventType, eventID string,
+	schemaVersion int,
+	data any,
+) error {
 	ctx, span := otel.Tracer("kafka-producer").Start(
 		ctx,
 		topic+"_publish",
@@ -95,6 +102,16 @@ func (p *Producer) PublishEvent(ctx context.Context, topic, key, eventType, even
 		span.SetAttributes(
 			attribute.String("messaging.kafka.event_type", eventType),
 			attribute.String("messaging.kafka.event_id", eventID),
+		)
+	}
+
+	if schemaVersion > 0 {
+		msg.Headers = append(msg.Headers, sarama.RecordHeader{
+			Key:   []byte(headerSchemaVersion),
+			Value: []byte(strconv.Itoa(schemaVersion)),
+		})
+		span.SetAttributes(
+			attribute.Int("messaging.kafka.schema_version", schemaVersion),
 		)
 	}
 

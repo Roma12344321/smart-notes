@@ -14,7 +14,10 @@ import (
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
-const EventTypeNoteCreated = "CreateNote"
+const (
+	eventTypeNoteCreated = "CreateNote"
+	schemaVersion        = 1
+)
 
 type Publisher struct {
 	producer *kafka.Producer
@@ -51,8 +54,9 @@ func (p *Publisher) PublishNoteCreated(ctx context.Context, note domain.Note) er
 		ctx,
 		p.topic,
 		note.UserID.String(),
-		EventTypeNoteCreated,
+		eventTypeNoteCreated,
 		note.ID.String(),
+		schemaVersion,
 		event,
 	)
 	if err != nil {
