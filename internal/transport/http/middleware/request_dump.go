@@ -13,7 +13,10 @@ import (
 	"github.com/800-lbs/smart-notes/internal/transport/http/common"
 )
 
-const maxBodyDumpSize = 1024 * 1024 // 1 MB
+const (
+	maxBodyDumpSize = 1024 * 1024 // 1 MB
+	filesUploadPath = "/api/v1/files"
+)
 
 type RequestDump struct {
 	logger zerolog.Logger
@@ -30,7 +33,9 @@ func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 			start := time.Now()
 
 			var rawBody []byte
-			if c.Request().Body != nil {
+			// тело загрузки файла не буферизуем: дамп читает максимум maxBodyDumpSize
+			// и подменяет тело, а обрезанный multipart не распарсится
+			if c.Request().Body != nil && c.Request().URL.Path != filesUploadPath {
 				rawBody, _ = io.ReadAll(io.LimitReader(c.Request().Body, maxBodyDumpSize))
 				c.Request().Body = io.NopCloser(bytes.NewReader(rawBody))
 			}

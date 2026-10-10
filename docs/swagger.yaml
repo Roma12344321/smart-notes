@@ -38,6 +38,11 @@ definitions:
       errorText:
         type: string
     type: object
+  files.UploadResponse:
+    properties:
+      fileId:
+        type: string
+    type: object
 info:
   contact: {}
   description: Сервис заметок и аутентификации.
@@ -179,4 +184,43 @@ paths:
       summary: Вход через Telegram
       tags:
       - auth
+  /api/v1/files:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Принимает multipart/form-data с полем file и сохраняет файл со
+        статусом pending
+      parameters:
+      - description: Файл для загрузки
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Файл загружен
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/files.UploadResponse'
+              type: object
+        "400":
+          description: Файл отсутствует, слишком большой или пустое имя
+          schema:
+            $ref: '#/definitions/common.Response'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/common.Response'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/common.Response'
+      summary: Загрузка файла
+      tags:
+      - files
 swagger: "2.0"

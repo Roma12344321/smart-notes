@@ -2,6 +2,7 @@ package common
 
 import (
 	"errors"
+	"uuid"
 
 	"github.com/labstack/echo/v5"
 )
@@ -11,7 +12,7 @@ const AuthContextKey = "AuthContextKey"
 var ErrEmptyAuthContext = errors.New("empty auth context")
 
 type AuthContext struct {
-	UserID   string
+	UserID   uuid.UUID
 	Username string
 	Email    *string
 	Role     string

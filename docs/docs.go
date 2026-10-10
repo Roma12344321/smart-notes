@@ -228,6 +228,68 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/api/v1/files": {
+            "post": {
+                "description": "Принимает multipart/form-data с полем file и сохраняет файл со статусом pending",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Загрузка файла",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Файл для загрузки",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Файл загружен",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/common.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/files.UploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Файл отсутствует, слишком большой или пустое имя",
+                        "schema": {
+                            "$ref": "#/definitions/common.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Не авторизован",
+                        "schema": {
+                            "$ref": "#/definitions/common.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "$ref": "#/definitions/common.Response"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -286,6 +348,14 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "errorText": {
+                    "type": "string"
+                }
+            }
+        },
+        "files.UploadResponse": {
+            "type": "object",
+            "properties": {
+                "fileId": {
                     "type": "string"
                 }
             }

@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
-	txmanager "github.com/800-lbs/smart-notes/internal/storage/tx-manager"
+	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 

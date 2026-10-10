@@ -16,6 +16,13 @@ import (
 	"github.com/800-lbs/smart-notes/internal/transport/http/common"
 )
 
+var (
+	errUsernameOrPasswordIsEmpty        = errors.New("username or password is empty")
+	errUsernameOrEmailOrPasswordIsEmpty = errors.New("username or email or password is empty")
+	errInvalidEmail                     = errors.New("invalid email")
+	errInitDataIsEmpty                  = errors.New("initData is empty")
+)
+
 type Service interface {
 	Login(ctx context.Context, username, password string) (string, error)
 	LoginByTelegram(ctx context.Context, initData string) (authService.TelegramLoginResult, error)
@@ -52,7 +59,7 @@ func (h *Handler) Login(c *echo.Context) error {
 	password := c.FormValue("password")
 
 	if username == "" || password == "" {
-		return common.BadRequestError(errors.New("username or password is empty"))
+		return common.BadRequestError(errUsernameOrPasswordIsEmpty)
 	}
 
 	token, err := h.service.Login(c.Request().Context(), username, password)
@@ -90,15 +97,15 @@ func (h *Handler) Registration(c *echo.Context) error {
 	password := c.FormValue("password")
 
 	if username == "" || email == "" || password == "" {
-		return common.BadRequestError(errors.New("username or email or password is empty"))
+		return common.BadRequestError(errUsernameOrEmailOrPasswordIsEmpty)
 	}
 
 	if len(email) < 3 || len(email) > 254 {
-		return common.BadRequestError(errors.New("invalid email"))
+		return common.BadRequestError(errInvalidEmail)
 	}
 
 	if !emailRegex.MatchString(email) {
-		return common.BadRequestError(errors.New("invalid email"))
+		return common.BadRequestError(errInvalidEmail)
 	}
 
 	err := h.service.Registration(c.Request().Context(), username, strings.ToLower(strings.TrimSpace(email)), password)
@@ -155,7 +162,7 @@ func (h *Handler) Telegram(c *echo.Context) error {
 	}
 
 	if initData == "" {
-		return common.BadRequestError(errors.New("initData is empty"))
+		return common.BadRequestError(errInitDataIsEmpty)
 	}
 
 	result, err := h.service.LoginByTelegram(c.Request().Context(), initData)

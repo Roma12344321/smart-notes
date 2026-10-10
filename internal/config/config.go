@@ -28,6 +28,16 @@ type Config struct {
 		ClientID   string   `envconfig:"PRODUCER_CLIENT_ID" default:"sn-kafka-producer"`
 		MaxRetries int      `envconfig:"PRODUCER_MAX_RETRIES" default:"5"`
 	}
+	Files struct {
+		MaxUploadSize int64 `envconfig:"FILES_MAX_UPLOAD_SIZE" default:"10485760"`
+	}
+	Garage struct {
+		Endpoint  string `envconfig:"GARAGE_ENDPOINT" default:"http://localhost:3900"`
+		Region    string `envconfig:"GARAGE_REGION" default:"s3"`
+		Bucket    string `envconfig:"GARAGE_BUCKET" required:"true"`
+		AccessKey string `envconfig:"GARAGE_ACCESS_KEY" required:"true"`
+		SecretKey string `envconfig:"GARAGE_SECRET_KEY" required:"true"`
+	}
 	Postgres Postgres
 
 	JWTSecret        string        `envconfig:"JWT_SECRET" required:"true"`

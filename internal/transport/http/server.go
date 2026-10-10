@@ -15,6 +15,7 @@ import (
 
 	_ "github.com/800-lbs/smart-notes/docs"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
+	"github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
 	customMw "github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 )
 
@@ -26,15 +27,17 @@ import (
 type Server struct {
 	*echo.Echo
 
-	requestDump *customMw.RequestDump
-
-	authHandler *auth.Handler
+	requestDump  *customMw.RequestDump
+	authMw       *customMw.AuthMiddleware
+	authHandler  *auth.Handler
+	filesHandler *files.Handler
 }
 
-func New(requestDump *customMw.RequestDump) *Server {
+func New(requestDump *customMw.RequestDump, authMw *customMw.AuthMiddleware) *Server {
 	return &Server{
 		Echo: echo.New(),
 
+		authMw:      authMw,
 		requestDump: requestDump,
 	}
 }
@@ -49,6 +52,12 @@ func (s *Server) WithSwagger() *Server {
 
 func (s *Server) WithAuthHandler(auth *auth.Handler) *Server {
 	s.authHandler = auth
+
+	return s
+}
+
+func (s *Server) WithFilesHandler(filesHandler *files.Handler) *Server {
+	s.filesHandler = filesHandler
 
 	return s
 }
@@ -68,6 +77,11 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 		authGroup.POST("/login", s.authHandler.Login)
 		authGroup.POST("/registration", s.authHandler.Registration)
 		authGroup.POST("/telegram", s.authHandler.Telegram)
+	}
+
+	filesGroup := apiV1Group.Group("/files", s.authMw.Middleware())
+	{
+		filesGroup.POST("", s.filesHandler.Upload)
 	}
 
 	startConfig := echo.StartConfig{

@@ -4,16 +4,15 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
-
 func TestManagerGenerateToken(t *testing.T) {
 	t.Parallel()
 	secretKey := "test"
+	email := "test@example.com"
 
 	tests := []struct {
 		name string
@@ -22,10 +21,10 @@ func TestManagerGenerateToken(t *testing.T) {
 		{
 			name: "success",
 			user: domain.User{
-				ID:           uuid.NewV7(),
-				Username:     "test",
-				Email:        "test@example.com",
-				Password:     "test",
+				ID:       uuid.NewV7(),
+				Username: "test",
+				Email:    &email,
+				Password: "test",
 			},
 		},
 	}
@@ -44,6 +43,7 @@ func TestManagerParseToken(t *testing.T) {
 	t.Parallel()
 	uid := uuid.NewV7()
 	secretKey := "test"
+	email := "test@example.com"
 	tests := []struct {
 		name string
 		user domain.User
@@ -52,18 +52,18 @@ func TestManagerParseToken(t *testing.T) {
 		{
 			name: "success",
 			user: domain.User{
-				ID:           uid,
-				Username:     "test",
-				Email:        "test@example.com",
-				Password:     "test",
-				Role:         domain.RoleUser,
+				ID:       uid,
+				Username: "test",
+				Email:    &email,
+				Password: "test",
+				Role:     domain.RoleUser,
 			},
 			want: &UserClaims{
-				UserID:           uid.String(),
-				Username:         "test",
-				Role:             string(domain.RoleUser),
-				Email:            "test@example.com",
-				RegisteredClaims: jwt.RegisteredClaims{Subject: uid.String()},
+				UserID:   uid,
+				Username: "test",
+				Role:     string(domain.RoleUser),
+				Email:    &email,
+				Subject:  uid.String(),
 			},
 		},
 	}

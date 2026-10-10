@@ -3,8 +3,10 @@ package tracing
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -45,4 +47,13 @@ func AddErrorToSpan(span trace.Span, err error) error {
 	span.SetStatus(codes.Error, err.Error())
 
 	return err
+}
+
+func UUIDSlice(key string, ids []uuid.UUID) attribute.KeyValue {
+	strs := make([]string, len(ids))
+	for i, id := range ids {
+		strs[i] = id.String()
+	}
+
+	return attribute.StringSlice(key, strs)
 }

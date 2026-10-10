@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/golang-jwt/jwt/v5"
 
@@ -28,15 +29,15 @@ func New(secretKey string) *Manager {
 type UserClaims struct {
 	jwt.RegisteredClaims
 
-	UserID   string  `json:"userID"`
-	Username string  `json:"username"`
-	Email    *string `json:"email,omitempty"`
-	Role     string  `json:"role"`
+	UserID   uuid.UUID `json:"userID"`
+	Username string    `json:"username"`
+	Email    *string   `json:"email,omitempty"`
+	Role     string    `json:"role"`
 }
 
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
 	claims := UserClaims{
-		UserID:    user.ID.String(),
+		UserID:    user.ID,
 		Username:  user.Username,
 		Role:      string(user.Role),
 		Email:     user.Email,

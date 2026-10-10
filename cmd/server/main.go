@@ -17,13 +17,17 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/jwt"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
-	connManager "github.com/800-lbs/smart-notes/internal/storage/conn-manager"
-	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/oauth-connections"
-	txmanager "github.com/800-lbs/smart-notes/internal/storage/tx-manager"
-	"github.com/800-lbs/smart-notes/internal/storage/users"
+	filesService "github.com/800-lbs/smart-notes/internal/service/files"
+	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
+	filesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/files"
+	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/postgres/oauth-connections"
+	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
+	"github.com/800-lbs/smart-notes/internal/storage/postgres/users"
+	"github.com/800-lbs/smart-notes/internal/storage/s3"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	server "github.com/800-lbs/smart-notes/internal/transport/http"
 	authHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
+	filesHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
 	"github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 )
 
@@ -56,16 +60,28 @@ func main() {
 	txManager := txmanager.New(connMng)
 	usersStorage := users.New(connMng)
 	oauthStorage := oauthconnections.New(connMng)
+	filesSt := filesStorage.New(connMng)
+
+	s3Client, err := s3.New(ctx, cfg)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("could not create s3 client")
+	}
+
+	filesSvc := filesService.New(logger, filesSt, s3Client)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
 	authSvc := authService.New(cfg, jwtManager, usersStorage, oauthStorage, txManager)
 
+	authMw := middleware.NewAuthMiddleware(jwtManager)
+
 	authHndlr := authHandler.New(authSvc)
+	filesHndlr := filesHandler.New(cfg, filesSvc)
 
 	requestDump := middleware.NewRequestDump(logger)
 
-	srv := server.New(requestDump).
+	srv := server.New(requestDump, authMw).
 		WithAuthHandler(authHndlr).
+		WithFilesHandler(filesHndlr).
 		WithSwagger()
 
 	metricsServer := echo.New()
