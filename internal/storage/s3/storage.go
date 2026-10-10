@@ -37,6 +37,8 @@ func New(ctx context.Context, cfg *config.Config) (*Storage, error) {
 	s3Client := s3.NewFromConfig(s3Cfg, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(cfg.S3.Endpoint)
 		o.UsePathStyle = true
+		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
+		o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 	})
 
 	return &Storage{client: s3Client, bucket: cfg.S3.Bucket}, nil
