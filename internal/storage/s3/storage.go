@@ -42,7 +42,6 @@ func New(ctx context.Context, cfg *config.Config) (*Storage, error) {
 		o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 
 		o.APIOptions = append(o.APIOptions, v4.SwapComputePayloadSHA256ForUnsignedPayloadMiddleware)
-		o.Retryer = aws.NopRetryer{}
 	})
 
 	return &Storage{client: s3Client, bucket: cfg.S3.Bucket}, nil
