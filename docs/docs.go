@@ -326,7 +326,7 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "201": {
+                    "200": {
                         "description": "Заметка создана",
                         "schema": {
                             "allOf": [

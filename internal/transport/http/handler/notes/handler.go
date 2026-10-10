@@ -57,7 +57,7 @@ type NoteResponse struct {
 // @Accept       json
 // @Produce      json
 // @Param        request  body  createNoteRequest  true  "Заметка"
-// @Success      201      {object}  common.Response{data=NoteResponse} "Заметка создана"
+// @Success      200      {object}  common.Response{data=NoteResponse} "Заметка создана"
 // @Failure      400      {object}  common.Response                    "Некорректное тело запроса"
 // @Failure      401      {object}  common.Response                    "Не авторизован"
 // @Failure      500      {object}  common.Response                    "Внутренняя ошибка сервера"
@@ -91,7 +91,7 @@ func (h *Handler) CreateNote(c *echo.Context) error {
 		return common.InternalServerError(err)
 	}
 
-	return c.JSON(http.StatusCreated, common.Response{Data: NoteResponse{
+	return c.JSON(http.StatusOK, common.Response{Data: NoteResponse{
 		ID:        note.ID,
 		Name:      note.Name,
 		FileIDs:   note.FileIDs,
