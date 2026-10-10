@@ -87,7 +87,9 @@ func (s *Service) Upload(
 		s3Err := s.s3.Delete(ctx, userID, fileID)
 		if s3Err != nil {
 			span.RecordError(s3Err)
-			s.logger.Error().Ctx(ctx).Err(s3Err).Msg("failed to delete pending file")
+			s.logger.Error().
+				Stringer("fileID", fileID).Stringer("userID", userID).Ctx(ctx).Err(s3Err).
+				Msg("failed to delete pending file")
 		}
 
 		return uuid.Nil(), tracing.AddErrorToSpan(span, fmt.Errorf("save file pending: %w", err))

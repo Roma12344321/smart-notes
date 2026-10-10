@@ -102,6 +102,11 @@ func (m *RequestDump) Middleware() echo.MiddlewareFunc {
 				logEvent = logEvent.Str("request_body", compactBody(rawBody))
 			}
 
+			authCtx, err := common.AuthFromContext(c)
+			if err == nil {
+				logEvent = logEvent.Any("auth_ctx", authCtx)
+			}
+
 			logEvent.Msg("HTTP request failed")
 
 			return c.JSON(httpError.Code, common.Response{
