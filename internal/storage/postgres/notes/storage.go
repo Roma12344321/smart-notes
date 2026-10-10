@@ -39,11 +39,11 @@ func (s *Storage) CreateNote(ctx context.Context, note domain.Note) error {
 	defer span.End()
 
 	const query = `
-		INSERT INTO notes(id, user_id, name, text, created_at)
-		VALUES ($1, $2, $3, $4, $5)`
+		INSERT INTO notes(id, user_id, name, text, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)`
 
 	_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
-		Exec(ctx, query, note.ID, note.UserID, note.Name, note.Text, note.CreatedAt)
+		Exec(ctx, query, note.ID, note.UserID, note.Name, note.Text, note.CreatedAt, note.UpdatedAt).
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateNote: %w", err))
 	}

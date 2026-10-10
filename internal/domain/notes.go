@@ -12,4 +12,5 @@ type Note struct {
 	Text      string
 	FileIDs   []uuid.UUID
 	CreatedAt time.Time
+	UpdatedAt time.Time
 }

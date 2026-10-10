@@ -71,13 +71,15 @@ func (s *Service) CreateNote(
 	noteID := uuid.NewV7()
 	span.SetAttributes(attribute.String("noteID", noteID.String()))
 
+	createdAt := time.Now()
 	note := domain.Note{
 		ID:        noteID,
 		UserID:    userID,
 		Name:      name,
 		Text:      text,
 		FileIDs:   fileIDs,
-		CreatedAt: time.Now(),
+		CreatedAt: createdAt,
+		UpdatedAt: createdAt,
 	}
 
 	err := s.txManager.Do(ctx, func(ctx context.Context) error {
