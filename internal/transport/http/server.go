@@ -25,6 +25,10 @@ import (
 // @version         1.0
 // @description     Сервис заметок и аутентификации.
 // @BasePath        /
+// @securityDefinitions.apikey BearerAuth
+// @in                         header
+// @name                       Authorization
+// @description                Введите "Bearer <JWT-токен>"
 type Server struct {
 	*echo.Echo
 

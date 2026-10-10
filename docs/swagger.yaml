@@ -40,7 +40,7 @@ definitions:
     type: object
   files.UploadResponse:
     properties:
-      fileId:
+      fileID:
         type: string
     type: object
 info:
@@ -220,7 +220,15 @@ paths:
           description: Внутренняя ошибка сервера
           schema:
             $ref: '#/definitions/common.Response'
+      security:
+      - BearerAuth: []
       summary: Загрузка файла
       tags:
       - files
+securityDefinitions:
+  BearerAuth:
+    description: Введите "Bearer <JWT-токен>"
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

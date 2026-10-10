@@ -231,6 +231,11 @@ const docTemplate = `{
         },
         "/api/v1/files": {
             "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Принимает multipart/form-data с полем file и сохраняет файл со статусом pending",
                 "consumes": [
                     "multipart/form-data"
@@ -355,10 +360,18 @@ const docTemplate = `{
         "files.UploadResponse": {
             "type": "object",
             "properties": {
-                "fileId": {
+                "fileID": {
                     "type": "string"
                 }
             }
+        }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "Введите \"Bearer \u003cJWT-токен\u003e\"",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }`

@@ -64,6 +64,7 @@ type UploadResponse struct {
 // @Failure      400   {object}  common.Response                     "Файл отсутствует, слишком большой или пустое имя"
 // @Failure      401   {object}  common.Response                     "Не авторизован"
 // @Failure      500   {object}  common.Response                     "Внутренняя ошибка сервера"
+// @Security     BearerAuth
 // @Router       /api/v1/files [post]
 func (h *Handler) Upload(c *echo.Context) error {
 	authCtx, err := common.AuthFromContext(c)
