@@ -69,7 +69,7 @@ func (c *Consumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim saram
 					Start(ctx, msg.Topic+" process", trace.WithSpanKind(trace.SpanKindConsumer))
 				defer span.End()
 
-				eventType := carrier.Get("EventType")
+				eventType := carrier.Get("eventType")
 				span.SetAttributes(
 					attribute.String("messaging.system", "kafka"),
 					attribute.String("messaging.destination.name", msg.Topic),

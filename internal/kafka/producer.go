@@ -17,7 +17,12 @@ import (
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
-const retryBackoff = 250 * time.Millisecond
+const (
+	retryBackoff = 250 * time.Millisecond
+
+	headerEventType = "eventType"
+	headerEventID   = "eventID"
+)
 
 type Producer struct {
 	syncProducer sarama.SyncProducer
@@ -51,6 +56,10 @@ func NewProducer(cfg *config.Config) (*Producer, error) {
 }
 
 func (p *Producer) Publish(ctx context.Context, topic string, key string, data any) error {
+	return p.PublishEvent(ctx, topic, key, "", "", data)
+}
+
+func (p *Producer) PublishEvent(ctx context.Context, topic, key, eventType, eventID string, data any) error {
 	ctx, span := otel.Tracer("kafka-producer").Start(
 		ctx,
 		topic+"_publish",
@@ -76,6 +85,17 @@ func (p *Producer) Publish(ctx context.Context, topic string, key string, data a
 	if key != "" {
 		msg.Key = sarama.StringEncoder(key)
 		span.SetAttributes(attribute.String("messaging.kafka.message_key", key))
+	}
+
+	if eventType != "" {
+		msg.Headers = append(msg.Headers,
+			sarama.RecordHeader{Key: []byte(headerEventType), Value: []byte(eventType)},
+			sarama.RecordHeader{Key: []byte(headerEventID), Value: []byte(eventID)},
+		)
+		span.SetAttributes(
+			attribute.String("messaging.kafka.event_type", eventType),
+			attribute.String("messaging.kafka.event_id", eventID),
+		)
 	}
 
 	carrier := &RecordHeadersCarrier{Headers: &msg.Headers}

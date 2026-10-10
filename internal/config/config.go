@@ -28,6 +28,7 @@ type Config struct {
 		Brokers    []string `envconfig:"PRODUCER_BROKERS" default:"localhost:9092"`
 		ClientID   string   `envconfig:"PRODUCER_CLIENT_ID" default:"sn-kafka-producer"`
 		MaxRetries int      `envconfig:"PRODUCER_MAX_RETRIES" default:"5"`
+		TopicNotes string   `envconfig:"PRODUCER_TOPIC_NOTES" default:"notes.ingest"`
 	}
 	Files struct {
 		MaxUploadSize int64 `envconfig:"FILES_MAX_UPLOAD_SIZE" default:"10485760"`

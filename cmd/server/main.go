@@ -16,10 +16,14 @@ import (
 
 	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/jwt"
+	"github.com/800-lbs/smart-notes/internal/kafka"
+	notesPublisher "github.com/800-lbs/smart-notes/internal/kafka/publisher/notes"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
 	filesService "github.com/800-lbs/smart-notes/internal/service/files"
+	notesService "github.com/800-lbs/smart-notes/internal/service/notes"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
 	filesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/files"
+	notesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/notes"
 	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/postgres/oauth-connections"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
 	"github.com/800-lbs/smart-notes/internal/storage/postgres/users"
@@ -28,12 +32,13 @@ import (
 	server "github.com/800-lbs/smart-notes/internal/transport/http"
 	authHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
 	filesHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
+	notesHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/notes"
 	"github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 )
 
 const shutdownTimeout = 15 * time.Second
 
-//nolint:errcheck
+//nolint:errcheck,funlen
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -67,21 +72,33 @@ func main() {
 		logger.Fatal().Err(err).Msg("could not create s3 client")
 	}
 
+	producer, err := kafka.NewProducer(cfg)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("could not create kafka producer")
+	}
+	defer producer.Close()
+
+	notesPubl := notesPublisher.NewPublisher(cfg, producer)
+
 	filesSvc := filesService.New(logger, filesSt, s3Client)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
 	authSvc := authService.New(cfg, jwtManager, usersStorage, oauthStorage, txManager)
 
-	authMw := middleware.NewAuthMiddleware(jwtManager)
+	notesSt := notesStorage.New(connMng)
+	notesSvc := notesService.New(notesSt, filesSt, notesPubl, txManager)
 
 	authHndlr := authHandler.New(authSvc)
 	filesHndlr := filesHandler.New(cfg, filesSvc)
+	notesHndlr := notesHandler.New(notesSvc)
 
 	requestDump := middleware.NewRequestDump(logger)
+	authMw := middleware.NewAuthMiddleware(jwtManager)
 
 	srv := server.New(requestDump, authMw).
 		WithAuthHandler(authHndlr).
 		WithFilesHandler(filesHndlr).
+		WithNotesHandler(notesHndlr).
 		WithSwagger()
 
 	metricsServer := echo.New()

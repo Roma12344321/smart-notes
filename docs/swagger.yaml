@@ -43,6 +43,34 @@ definitions:
       fileID:
         type: string
     type: object
+  notes.NoteResponse:
+    properties:
+      createdAt:
+        type: string
+      fileIDs:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      name:
+        type: string
+      text:
+        type: string
+      userID:
+        type: string
+    type: object
+  notes.createNoteRequest:
+    properties:
+      fileIDs:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      text:
+        type: string
+    type: object
 info:
   contact: {}
   description: Сервис заметок и аутентификации.
@@ -225,6 +253,48 @@ paths:
       summary: Загрузка файла
       tags:
       - files
+  /api/v1/notes:
+    post:
+      consumes:
+      - application/json
+      description: Сохраняет заметку, привязывает загруженные файлы и публикует событие
+        CreateNote
+      parameters:
+      - description: Заметка
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/notes.createNoteRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Заметка создана
+          schema:
+            allOf:
+            - $ref: '#/definitions/common.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notes.NoteResponse'
+              type: object
+        "400":
+          description: Некорректное тело запроса
+          schema:
+            $ref: '#/definitions/common.Response'
+        "401":
+          description: Не авторизован
+          schema:
+            $ref: '#/definitions/common.Response'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/common.Response'
+      security:
+      - BearerAuth: []
+      summary: Создание заметки
+      tags:
+      - notes
 securityDefinitions:
   BearerAuth:
     description: Введите "Bearer <JWT-токен>"

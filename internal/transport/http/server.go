@@ -17,6 +17,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
+	"github.com/800-lbs/smart-notes/internal/transport/http/handler/notes"
 	customMw "github.com/800-lbs/smart-notes/internal/transport/http/middleware"
 )
 
@@ -36,6 +37,7 @@ type Server struct {
 	authMw       *customMw.AuthMiddleware
 	authHandler  *auth.Handler
 	filesHandler *files.Handler
+	notesHandler *notes.Handler
 }
 
 func New(requestDump *customMw.RequestDump, authMw *customMw.AuthMiddleware) *Server {
@@ -67,6 +69,12 @@ func (s *Server) WithFilesHandler(filesHandler *files.Handler) *Server {
 	return s
 }
 
+func (s *Server) WithNotesHandler(notesHandler *notes.Handler) *Server {
+	s.notesHandler = notesHandler
+
+	return s
+}
+
 func (s *Server) Start(ctx context.Context, addr string, serverName string, shutdownTimeout time.Duration) error {
 	s.Use(echootel.NewMiddleware(serverName))
 	s.Use(echoprometheus.NewMiddleware(serverName))
@@ -87,6 +95,11 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	filesGroup := apiV1Group.Group("/files", s.authMw.Middleware([]domain.Role{domain.RoleUser}))
 	{
 		filesGroup.POST("", s.filesHandler.Upload)
+	}
+
+	notesGroup := apiV1Group.Group("/notes", s.authMw.Middleware([]domain.Role{domain.RoleUser}))
+	{
+		notesGroup.POST("", s.notesHandler.CreateNote)
 	}
 
 	startConfig := echo.StartConfig{
