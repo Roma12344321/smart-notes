@@ -32,7 +32,7 @@ type Config struct {
 		MaxUploadSize int64 `envconfig:"FILES_MAX_UPLOAD_SIZE" default:"10485760"`
 	}
 	S3 struct {
-		Endpoint  string `envconfig:"S3_ENDPOINT" default:"http://localhost:3900"`
+		Endpoint  string `envconfig:"S3_ENDPOINT" default:"https://localhost:3900"`
 		Region    string `envconfig:"S3_REGION" default:"garage"`
 		Bucket    string `envconfig:"S3_BUCKET" required:"true"`
 		AccessKey string `envconfig:"S3_ACCESS_KEY" required:"true"`
