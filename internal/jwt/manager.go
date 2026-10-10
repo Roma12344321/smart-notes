@@ -29,17 +29,17 @@ func New(secretKey string) *Manager {
 type UserClaims struct {
 	jwt.RegisteredClaims
 
-	UserID   uuid.UUID `json:"userID"`
-	Username string    `json:"username"`
-	Email    *string   `json:"email,omitempty"`
-	Role     string    `json:"role"`
+	UserID   uuid.UUID   `json:"userID"`
+	Username string      `json:"username"`
+	Email    *string     `json:"email,omitempty"`
+	Role     domain.Role `json:"role"`
 }
 
 func (m *Manager) GenerateToken(user domain.User) (string, error) {
 	claims := UserClaims{
 		UserID:    user.ID,
 		Username:  user.Username,
-		Role:      string(user.Role),
+		Role:      user.Role,
 		Email:     user.Email,
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenLifetime)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),

@@ -61,7 +61,7 @@ func TestManagerParseToken(t *testing.T) {
 			want: &UserClaims{
 				UserID:   uid,
 				Username: "test",
-				Role:     string(domain.RoleUser),
+				Role:     domain.RoleUser,
 				Email:    &email,
 				Subject:  uid.String(),
 			},

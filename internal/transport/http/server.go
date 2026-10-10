@@ -14,6 +14,7 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 
 	_ "github.com/800-lbs/smart-notes/docs"
+	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
 	customMw "github.com/800-lbs/smart-notes/internal/transport/http/middleware"
@@ -79,7 +80,7 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 		authGroup.POST("/telegram", s.authHandler.Telegram)
 	}
 
-	filesGroup := apiV1Group.Group("/files", s.authMw.Middleware())
+	filesGroup := apiV1Group.Group("/files", s.authMw.Middleware([]domain.Role{domain.RoleUser}))
 	{
 		filesGroup.POST("", s.filesHandler.Upload)
 	}

@@ -5,6 +5,8 @@ import (
 	"uuid"
 
 	"github.com/labstack/echo/v5"
+
+	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
 const AuthContextKey = "AuthContextKey"
@@ -15,7 +17,7 @@ type AuthContext struct {
 	UserID   uuid.UUID
 	Username string
 	Email    *string
-	Role     string
+	Role     domain.Role
 }
 
 func AuthFromContext(c *echo.Context) (*AuthContext, error) {
