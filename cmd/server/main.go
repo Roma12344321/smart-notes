@@ -92,7 +92,7 @@ func main() {
 	errG.Go(func() error {
 		logger.Info().Msg("Starting server at " + cfg.Server.ServerBind)
 
-		if err := srv.Start(gCtx, cfg.Server.ServerBind, "smart_notes", shutdownTimeout); err != nil {
+		if err := srv.Start(gCtx, cfg.Server.ServerBind, cfg.Server.ServerName, shutdownTimeout); err != nil {
 			return fmt.Errorf("server error: %w", err)
 		}
 

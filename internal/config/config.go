@@ -10,11 +10,12 @@ type Config struct {
 	Logger  Logger
 	Tracing struct {
 		OtelEndpoint string `envconfig:"OTEL_ENDPOINT" default:"localhost:4318"`
-		ServiceName  string `envconfig:"OTEL_SERVICE_NAME" default:"smart-notes"`
+		ServiceName  string `envconfig:"OTEL_SERVICE_NAME" default:"smart_notes"`
 	}
 	Server struct {
 		ServerBind  string `envconfig:"SERVER_BIND" default:":9090"`
 		MetricsBind string `envconfig:"BIND_METRICS" default:":9093"`
+		ServerName  string `envconfig:"SERVER_NAME" default:"smart_notes"`
 	}
 	PostgresConn struct {
 		MaxConns          int           `envconfig:"POSTGRES_MAX_CONNS" default:"25"`
