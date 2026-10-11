@@ -12,21 +12,22 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
-func NewConsumerGroup(brokers []string, clientID, groupID string, offsetOldest bool) (sarama.ConsumerGroup, error) {
+func NewConsumerGroup(cfg *config.ConsumerConfig) (sarama.ConsumerGroup, error) {
 	saramaConfig := sarama.NewConfig()
 
-	saramaConfig.ClientID = clientID
+	saramaConfig.ClientID = cfg.ClientID
 	saramaConfig.Consumer.Return.Errors = true
 	saramaConfig.Consumer.Offsets.AutoCommit.Enable = true
 
-	if offsetOldest {
+	if cfg.OffsetInitial == "oldest" {
 		saramaConfig.Consumer.Offsets.Initial = sarama.OffsetOldest
 	}
 
-	group, err := sarama.NewConsumerGroup(brokers, groupID, saramaConfig)
+	group, err := sarama.NewConsumerGroup(cfg.Brokers, cfg.GroupID, saramaConfig)
 	if err != nil {
 		return nil, fmt.Errorf("failed to init sarama consumer group: %w", err)
 	}

@@ -56,17 +56,10 @@ func main() {
 	failedHandler := graphresults.NewFailedHandler(graphSvc, logger)
 
 	router := kafkaTransport.NewRouter()
-	router.Register(cfg.Consumer.TopicGraphResults, ingestedHandler, "NoteGraphIngested")
-	router.Register(cfg.Consumer.TopicGraphResults, failedHandler, "NoteGraphFailed")
+	router.Register(cfg.TopicGraphResults, ingestedHandler, "NoteGraphIngested")
+	router.Register(cfg.TopicGraphResults, failedHandler, "NoteGraphFailed")
 
-	offsetOldest := cfg.Consumer.OffsetInitial == "oldest"
-
-	group, err := kafkaTransport.NewConsumerGroup(
-		cfg.Consumer.Brokers,
-		cfg.Consumer.ClientID,
-		cfg.Consumer.GroupID,
-		offsetOldest,
-	)
+	group, err := kafkaTransport.NewConsumerGroup(cfg)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("could not create kafka consumer group")
 	}
@@ -91,8 +84,8 @@ func main() {
 
 	errG.Go(func() error {
 		logger.Info().
-			Str("topic", cfg.Consumer.TopicGraphResults).
-			Str("groupID", cfg.Consumer.GroupID).
+			Str("topic", cfg.TopicGraphResults).
+			Str("groupID", cfg.GroupID).
 			Msg("Starting consumer")
 
 		err := consumer.Run(gCtx)

@@ -95,18 +95,16 @@ type Tracing struct {
 }
 
 type ConsumerConfig struct {
-	Logger       Logger
-	Tracing      Tracing
-	Postgres     Postgres
-	PostgresConn PostgresConn
-	Consumer     struct {
-		Brokers           []string `envconfig:"CONSUMER_BROKERS" default:"localhost:9092"`
-		ClientID          string   `envconfig:"CONSUMER_CLIENT_ID" default:"sn-kafka-consumer"`
-		GroupID           string   `envconfig:"CONSUMER_GROUP_ID" default:"sn-graph-results"`
-		TopicGraphResults string   `envconfig:"CONSUMER_TOPIC_GRAPH_RESULTS" default:"notes.graph.results"`
-		OffsetInitial     string   `envconfig:"CONSUMER_OFFSET_INITIAL" default:"oldest"`
-	}
-	Centrifugo struct {
+	Logger            Logger
+	Tracing           Tracing
+	Postgres          Postgres
+	PostgresConn      PostgresConn
+	Brokers           []string `envconfig:"BROKERS" default:"localhost:9092"`
+	ClientID          string   `envconfig:"CLIENT_ID" default:"sn-kafka-consumer"`
+	GroupID           string   `envconfig:"GROUP_ID" default:"sn-graph-results"`
+	TopicGraphResults string   `envconfig:"TOPIC_GRAPH_RESULTS" default:"notes.graph.results"`
+	OffsetInitial     string   `envconfig:"OFFSET_INITIAL" default:"oldest"`
+	Centrifugo        struct {
 		APIURL  string        `envconfig:"CENTRIFUGO_API_URL" required:"true"`
 		APIKey  string        `envconfig:"CENTRIFUGO_API_KEY" required:"true"`
 		Timeout time.Duration `envconfig:"CENTRIFUGO_TIMEOUT" default:"5s"`
@@ -117,7 +115,7 @@ type ConsumerConfig struct {
 func ParseConsumerConfig() (*ConsumerConfig, error) {
 	cfg := &ConsumerConfig{}
 
-	err := envconfig.Process("", cfg)
+	err := envconfig.Process("CONSUMER", cfg)
 	if err != nil {
 		return nil, err
 	}
