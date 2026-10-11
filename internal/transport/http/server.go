@@ -16,7 +16,6 @@ import (
 	_ "github.com/800-lbs/smart-notes/docs"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
-	"github.com/800-lbs/smart-notes/internal/transport/http/handler/centrifugo"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/graphs"
 	"github.com/800-lbs/smart-notes/internal/transport/http/handler/notes"
@@ -35,13 +34,12 @@ import (
 type Server struct {
 	*echo.Echo
 
-	requestDump       *customMw.RequestDump
-	authMw            *customMw.AuthMiddleware
-	authHandler       *auth.Handler
-	filesHandler      *files.Handler
-	notesHandler      *notes.Handler
-	graphsHandler     *graphs.Handler
-	centrifugoHandler *centrifugo.Handler
+	requestDump   *customMw.RequestDump
+	authMw        *customMw.AuthMiddleware
+	authHandler   *auth.Handler
+	filesHandler  *files.Handler
+	notesHandler  *notes.Handler
+	graphsHandler *graphs.Handler
 }
 
 func New(requestDump *customMw.RequestDump, authMw *customMw.AuthMiddleware) *Server {
@@ -85,12 +83,6 @@ func (s *Server) WithGraphsHandler(graphsHandler *graphs.Handler) *Server {
 	return s
 }
 
-func (s *Server) WithCentrifugoHandler(centrifugoHandler *centrifugo.Handler) *Server {
-	s.centrifugoHandler = centrifugoHandler
-
-	return s
-}
-
 func (s *Server) Start(ctx context.Context, addr string, serverName string, shutdownTimeout time.Duration) error {
 	s.Use(echootel.NewMiddleware(serverName))
 	s.Use(echoprometheus.NewMiddleware(serverName))
@@ -121,7 +113,6 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 
 	apiV1Group.GET("/entities", s.graphsHandler.Entities, s.authMw.Middleware([]domain.Role{domain.RoleUser}))
 	apiV1Group.GET("/facts", s.graphsHandler.Facts, s.authMw.Middleware([]domain.Role{domain.RoleUser}))
-	apiV1Group.GET("/centrifugo/token", s.centrifugoHandler.Token, s.authMw.Middleware([]domain.Role{domain.RoleUser}))
 
 	startConfig := echo.StartConfig{
 		Address:         addr,

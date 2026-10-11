@@ -36,10 +36,6 @@ type Config struct {
 	JWTSecret        string        `envconfig:"JWT_SECRET" required:"true"`
 	TelegramBotToken string        `envconfig:"TELEGRAM_BOT_TOKEN" required:"true"`
 	InitDataMaxAge   time.Duration `envconfig:"INITDATA_MAX_AGE" default:"24h"`
-	Centrifugo       struct {
-		TokenSecret string        `envconfig:"CENTRIFUGO_TOKEN_SECRET" required:"true"`
-		TokenTTL    time.Duration `envconfig:"CENTRIFUGO_TOKEN_TTL" default:"1h"`
-	}
 }
 
 type Logger struct {

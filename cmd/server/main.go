@@ -19,7 +19,6 @@ import (
 	"github.com/800-lbs/smart-notes/internal/kafka"
 	notesPublisher "github.com/800-lbs/smart-notes/internal/kafka/publisher/notes"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
-	centrifugoService "github.com/800-lbs/smart-notes/internal/service/centrifugo"
 	filesService "github.com/800-lbs/smart-notes/internal/service/files"
 	graphsService "github.com/800-lbs/smart-notes/internal/service/graphs"
 	notesService "github.com/800-lbs/smart-notes/internal/service/notes"
@@ -34,7 +33,6 @@ import (
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	server "github.com/800-lbs/smart-notes/internal/transport/http"
 	authHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
-	centrifugoHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/centrifugo"
 	filesHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
 	graphsHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/graphs"
 	notesHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/notes"
@@ -97,13 +95,10 @@ func main() {
 	graphSt := graphStorage.New(connMng)
 	graphsSvc := graphsService.New(logger, graphSt, nil, txManager)
 
-	centrifugoSvc := centrifugoService.New(logger, cfg.Centrifugo.TokenSecret, cfg.Centrifugo.TokenTTL)
-
 	authHndlr := authHandler.New(authSvc)
 	filesHndlr := filesHandler.New(cfg, filesSvc)
 	notesHndlr := notesHandler.New(notesSvc)
 	graphsHndlr := graphsHandler.New(graphsSvc)
-	centrifugoHndlr := centrifugoHandler.New(centrifugoSvc)
 
 	requestDump := middleware.NewRequestDump(logger)
 	authMw := middleware.NewAuthMiddleware(jwtManager)
@@ -113,7 +108,6 @@ func main() {
 		WithFilesHandler(filesHndlr).
 		WithNotesHandler(notesHndlr).
 		WithGraphsHandler(graphsHndlr).
-		WithCentrifugoHandler(centrifugoHndlr).
 		WithSwagger()
 
 	metricsServer := echo.New()
