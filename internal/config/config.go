@@ -13,7 +13,6 @@ type Config struct {
 		ServerBind  string `envconfig:"SERVER_BIND" default:":9090"`
 		HealthBind  string `envconfig:"BIND_HEALTH" default:":9091"`
 		MetricsBind string `envconfig:"BIND_METRICS" default:":9093"`
-		ServerName  string `envconfig:"SERVER_NAME" default:"smart_notes"`
 	}
 	PostgresConn PostgresConn
 	Producer     struct {
