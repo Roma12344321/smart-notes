@@ -56,7 +56,7 @@ func main() {
 	}
 	defer tracer.Shutdown(context.Background())
 
-	connMng, err := connManager.New(cfg)
+	connMng, err := connManager.New(cfg.Postgres, cfg.PostgresConn)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("could not create connection manager")
 	}

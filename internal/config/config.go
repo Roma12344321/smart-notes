@@ -15,14 +15,8 @@ type Config struct {
 		MetricsBind string `envconfig:"BIND_METRICS" default:":9093"`
 		ServerName  string `envconfig:"SERVER_NAME" default:"smart_notes"`
 	}
-	PostgresConn struct {
-		MaxConns          int           `envconfig:"POSTGRES_MAX_CONNS" default:"25"`
-		MinConns          int           `envconfig:"POSTGRES_MIN_CONNS" default:"5"`
-		MaxConnIdleTime   time.Duration `envconfig:"POSTGRES_MAX_CONN_IDLE_TIME" default:"5m"`
-		MaxConnLifetime   time.Duration `envconfig:"POSTGRES_MAX_CONN_LIFE_TIME" default:"1h"`
-		HealthCheckPeriod time.Duration `envconfig:"POSTGRES_HEALTH_CHECK_PERIOD" default:"1m"`
-	}
-	Producer struct {
+	PostgresConn PostgresConn
+	Producer     struct {
 		Brokers    []string `envconfig:"PRODUCER_BROKERS" default:"localhost:9092"`
 		ClientID   string   `envconfig:"PRODUCER_CLIENT_ID" default:"sn-kafka-producer"`
 		MaxRetries int      `envconfig:"PRODUCER_MAX_RETRIES" default:"5"`
@@ -48,6 +42,14 @@ type Config struct {
 type Logger struct {
 	LogLevel  string `envconfig:"LOGGER_LEVEL" default:"debug"`
 	LogFormat string `envconfig:"LOGGER_FORMAT" default:"console"`
+}
+
+type PostgresConn struct {
+	MaxConns          int           `envconfig:"POSTGRES_MAX_CONNS" default:"25"`
+	MinConns          int           `envconfig:"POSTGRES_MIN_CONNS" default:"5"`
+	MaxConnIdleTime   time.Duration `envconfig:"POSTGRES_MAX_CONN_IDLE_TIME" default:"5m"`
+	MaxConnLifetime   time.Duration `envconfig:"POSTGRES_MAX_CONN_LIFE_TIME" default:"1h"`
+	HealthCheckPeriod time.Duration `envconfig:"POSTGRES_HEALTH_CHECK_PERIOD" default:"1m"`
 }
 
 type Postgres struct {
@@ -93,9 +95,11 @@ type Tracing struct {
 }
 
 type ConsumerConfig struct {
-	Logger   Logger
-	Tracing  Tracing
-	Consumer struct {
+	Logger       Logger
+	Tracing      Tracing
+	Postgres     Postgres
+	PostgresConn PostgresConn
+	Consumer     struct {
 		Brokers           []string `envconfig:"CONSUMER_BROKERS" default:"localhost:9092"`
 		ClientID          string   `envconfig:"CONSUMER_CLIENT_ID" default:"sn-kafka-consumer"`
 		GroupID           string   `envconfig:"CONSUMER_GROUP_ID" default:"sn-graph-results"`

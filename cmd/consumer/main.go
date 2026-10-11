@@ -13,6 +13,10 @@ import (
 
 	"github.com/800-lbs/smart-notes/internal/centrifugo"
 	"github.com/800-lbs/smart-notes/internal/config"
+	graphService "github.com/800-lbs/smart-notes/internal/service/graphresults"
+	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
+	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphresults"
+	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	kafkaTransport "github.com/800-lbs/smart-notes/internal/transport/kafka"
 	"github.com/800-lbs/smart-notes/internal/transport/kafka/handler/graphresults"
@@ -36,10 +40,20 @@ func main() {
 	}
 	defer tracer.Shutdown(context.Background())
 
+	connMng, err := connManager.New(cfg.Postgres, cfg.PostgresConn)
+	if err != nil {
+		logger.Fatal().Err(err).Msg("could not create connection manager")
+	}
+	defer connMng.Close()
+
 	cfClient := centrifugo.NewClient(cfg.Centrifugo.APIURL, cfg.Centrifugo.APIKey, cfg.Centrifugo.Timeout)
 
-	ingestedHandler := graphresults.NewIngestedHandler(cfClient, logger)
-	failedHandler := graphresults.NewFailedHandler(cfClient, logger)
+	txManager := txmanager.New(connMng)
+	graphSt := graphStorage.New(connMng)
+	graphSvc := graphService.New(logger, graphSt, cfClient, txManager)
+
+	ingestedHandler := graphresults.NewIngestedHandler(graphSvc, logger)
+	failedHandler := graphresults.NewFailedHandler(graphSvc, logger)
 
 	router := kafkaTransport.NewRouter()
 	router.Register(cfg.Consumer.TopicGraphResults, ingestedHandler, "NoteGraphIngested")

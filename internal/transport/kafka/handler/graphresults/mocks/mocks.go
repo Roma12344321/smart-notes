@@ -13,43 +13,58 @@ import (
 	context "context"
 	reflect "reflect"
 
+	domain "github.com/800-lbs/smart-notes/internal/domain"
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MockPublisher is a mock of Publisher interface.
-type MockPublisher struct {
+// MockService is a mock of Service interface.
+type MockService struct {
 	ctrl     *gomock.Controller
-	recorder *MockPublisherMockRecorder
+	recorder *MockServiceMockRecorder
 	isgomock struct{}
 }
 
-// MockPublisherMockRecorder is the mock recorder for MockPublisher.
-type MockPublisherMockRecorder struct {
-	mock *MockPublisher
+// MockServiceMockRecorder is the mock recorder for MockService.
+type MockServiceMockRecorder struct {
+	mock *MockService
 }
 
-// NewMockPublisher creates a new mock instance.
-func NewMockPublisher(ctrl *gomock.Controller) *MockPublisher {
-	mock := &MockPublisher{ctrl: ctrl}
-	mock.recorder = &MockPublisherMockRecorder{mock}
+// NewMockService creates a new mock instance.
+func NewMockService(ctrl *gomock.Controller) *MockService {
+	mock := &MockService{ctrl: ctrl}
+	mock.recorder = &MockServiceMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockPublisher) EXPECT() *MockPublisherMockRecorder {
+func (m *MockService) EXPECT() *MockServiceMockRecorder {
 	return m.recorder
 }
 
-// Publish mocks base method.
-func (m *MockPublisher) Publish(ctx context.Context, channel string, data any) error {
+// HandleFailed mocks base method.
+func (m *MockService) HandleFailed(ctx context.Context, event domain.NoteGraphFailed) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Publish", ctx, channel, data)
+	ret := m.ctrl.Call(m, "HandleFailed", ctx, event)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// Publish indicates an expected call of Publish.
-func (mr *MockPublisherMockRecorder) Publish(ctx, channel, data any) *gomock.Call {
+// HandleFailed indicates an expected call of HandleFailed.
+func (mr *MockServiceMockRecorder) HandleFailed(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Publish", reflect.TypeOf((*MockPublisher)(nil).Publish), ctx, channel, data)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HandleFailed", reflect.TypeOf((*MockService)(nil).HandleFailed), ctx, event)
+}
+
+// HandleIngested mocks base method.
+func (m *MockService) HandleIngested(ctx context.Context, event domain.NoteGraphIngested) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HandleIngested", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// HandleIngested indicates an expected call of HandleIngested.
+func (mr *MockServiceMockRecorder) HandleIngested(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HandleIngested", reflect.TypeOf((*MockService)(nil).HandleIngested), ctx, event)
 }

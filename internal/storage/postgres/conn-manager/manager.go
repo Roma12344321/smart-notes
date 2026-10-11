@@ -16,17 +16,17 @@ type ConnManager struct {
 	conn *pgxpool.Pool
 }
 
-func New(cfg *config.Config) (*ConnManager, error) {
+func New(postgres config.Postgres, poolCfg config.PostgresConn) (*ConnManager, error) {
 	ctx := context.Background()
 
 	conn, err := newPGConn(
 		ctx,
-		cfg,
-		cfg.Postgres.Host,
-		cfg.Postgres.Port,
-		cfg.Postgres.DBName,
-		cfg.Postgres.User,
-		cfg.Postgres.Password,
+		poolCfg,
+		postgres.Host,
+		postgres.Port,
+		postgres.DBName,
+		postgres.User,
+		postgres.Password,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("newPGConn: %w", err)
@@ -41,7 +41,7 @@ func (m *ConnManager) GetConn() *pgxpool.Pool {
 
 func newPGConn(
 	ctx context.Context,
-	cfg *config.Config,
+	poolCfg config.PostgresConn,
 	host string,
 	port int,
 	dbName, user, password string,
@@ -57,11 +57,11 @@ func newPGConn(
 		otelpgx.WithTrimSQLInSpanName(),
 	)
 
-	pgConfig.MaxConns = int32(cfg.PostgresConn.MaxConns)
-	pgConfig.MinConns = int32(cfg.PostgresConn.MinConns)
-	pgConfig.MaxConnIdleTime = cfg.PostgresConn.MaxConnIdleTime
-	pgConfig.MaxConnLifetime = cfg.PostgresConn.MaxConnLifetime
-	pgConfig.HealthCheckPeriod = cfg.PostgresConn.HealthCheckPeriod
+	pgConfig.MaxConns = int32(poolCfg.MaxConns)
+	pgConfig.MinConns = int32(poolCfg.MinConns)
+	pgConfig.MaxConnIdleTime = poolCfg.MaxConnIdleTime
+	pgConfig.MaxConnLifetime = poolCfg.MaxConnLifetime
+	pgConfig.HealthCheckPeriod = poolCfg.HealthCheckPeriod
 
 	pool, err := pgxpool.NewWithConfig(ctx, pgConfig)
 	if err != nil {

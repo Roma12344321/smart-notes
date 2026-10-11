@@ -3,82 +3,66 @@ package graphresults
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/rs/zerolog"
+
+	"github.com/800-lbs/smart-notes/internal/domain"
 )
 
 //go:generate mockgen -source=./handler.go -destination=./mocks/mocks.go -package mocks
 
-type Publisher interface {
-	Publish(ctx context.Context, channel string, data any) error
+type Service interface {
+	HandleIngested(ctx context.Context, event domain.NoteGraphIngested) error
+	HandleFailed(ctx context.Context, event domain.NoteGraphFailed) error
 }
 
 type IngestedHandler struct {
-	publisher Publisher
-	logger    zerolog.Logger
+	service Service
+	logger  zerolog.Logger
 }
 
-func NewIngestedHandler(publisher Publisher, logger zerolog.Logger) *IngestedHandler {
+func NewIngestedHandler(service Service, logger zerolog.Logger) *IngestedHandler {
 	return &IngestedHandler{
-		publisher: publisher,
-		logger:    logger.With().Str("module", "graph-results-ingested-handler").Logger(),
+		service: service,
+		logger:  logger.With().Str("module", "graph-results-ingested-handler").Logger(),
 	}
 }
 
-func (h *IngestedHandler) Handle(ctx context.Context, event noteGraphIngested) error {
-	channel := userChannel(namespaceGraph, event.UserID)
-
-	err := h.publisher.Publish(ctx, channel, envelope[noteGraphIngested]{
-		Type: eventTypeIngested,
-		Data: event,
-	})
-	if err != nil {
-		return fmt.Errorf("publish ingested event to centrifugo: %w", err)
+func (h *IngestedHandler) Handle(ctx context.Context, event domain.NoteGraphIngested) error {
+	if err := h.service.HandleIngested(ctx, event); err != nil {
+		return fmt.Errorf("handle ingested event: %w", err)
 	}
 
 	h.logger.Debug().
 		Str("noteID", event.NoteID.String()).
 		Str("userID", event.UserID.String()).
-		Str("channel", channel).
-		Msg("graph ingested event published")
+		Msg("graph ingested event handled")
 
 	return nil
 }
 
 type FailedHandler struct {
-	publisher Publisher
-	logger    zerolog.Logger
+	service Service
+	logger  zerolog.Logger
 }
 
-func NewFailedHandler(publisher Publisher, logger zerolog.Logger) *FailedHandler {
+func NewFailedHandler(service Service, logger zerolog.Logger) *FailedHandler {
 	return &FailedHandler{
-		publisher: publisher,
-		logger:    logger.With().Str("module", "graph-results-failed-handler").Logger(),
+		service: service,
+		logger:  logger.With().Str("module", "graph-results-failed-handler").Logger(),
 	}
 }
 
-func (h *FailedHandler) Handle(ctx context.Context, event noteGraphFailed) error {
-	channel := userChannel(namespaceNotifications, event.UserID)
-
-	err := h.publisher.Publish(ctx, channel, envelope[noteGraphFailed]{
-		Type: eventTypeFailed,
-		Data: event,
-	})
-	if err != nil {
-		return fmt.Errorf("publish failed event to centrifugo: %w", err)
+func (h *FailedHandler) Handle(ctx context.Context, event domain.NoteGraphFailed) error {
+	if err := h.service.HandleFailed(ctx, event); err != nil {
+		return fmt.Errorf("handle failed event: %w", err)
 	}
 
 	h.logger.Debug().
 		Str("noteID", event.NoteID.String()).
 		Str("userID", event.UserID.String()).
-		Str("channel", channel).
 		Str("errorType", event.ErrorType).
-		Msg("graph failed event published")
+		Msg("graph failed event handled")
 
 	return nil
-}
-
-func userChannel(namespace string, userID uuid.UUID) string {
-	return namespace + ":" + userID.String()
 }

@@ -10,93 +10,66 @@ import (
 	"go.uber.org/mock/gomock"
 	"uuid"
 
+	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/kafka/handler/graphresults/mocks"
 )
 
 func TestIngestedHandler_Handle(t *testing.T) {
 	t.Parallel()
 
-	userID := uuid.NewV7()
-	noteID := uuid.NewV7()
-	event := noteGraphIngested{NoteID: noteID, UserID: userID}
+	event := domain.NoteGraphIngested{NoteID: uuid.NewV7(), UserID: uuid.NewV7()}
 
-	t.Run("publishes to user graph channel", func(t *testing.T) {
+	t.Run("delegates to service", func(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		publisher := mocks.NewMockPublisher(ctrl)
+		service := mocks.NewMockService(ctrl)
 
-		publisher.EXPECT().
-			Publish(gomock.Any(), "graph:"+userID.String(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, _ string, data any) error {
-				env, ok := data.(envelope[noteGraphIngested])
-				require.True(t, ok)
-				require.Equal(t, eventTypeIngested, env.Type)
-				require.Equal(t, noteID, env.Data.NoteID)
+		service.EXPECT().HandleIngested(gomock.Any(), event).Return(nil)
 
-				return nil
-			})
-
-		handler := NewIngestedHandler(publisher, zerolog.Nop())
+		handler := NewIngestedHandler(service, zerolog.Nop())
 		require.NoError(t, handler.Handle(context.Background(), event))
 	})
 
-	t.Run("returns publish error", func(t *testing.T) {
+	t.Run("returns service error", func(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		publisher := mocks.NewMockPublisher(ctrl)
+		service := mocks.NewMockService(ctrl)
 
-		publisher.EXPECT().
-			Publish(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(errors.New("centrifugo down"))
+		service.EXPECT().HandleIngested(gomock.Any(), event).Return(errors.New("service error"))
 
-		handler := NewIngestedHandler(publisher, zerolog.Nop())
-		err := handler.Handle(context.Background(), event)
-		require.Error(t, err)
+		handler := NewIngestedHandler(service, zerolog.Nop())
+		require.Error(t, handler.Handle(context.Background(), event))
 	})
 }
 
 func TestFailedHandler_Handle(t *testing.T) {
 	t.Parallel()
 
-	userID := uuid.NewV7()
-	noteID := uuid.NewV7()
-	event := noteGraphFailed{NoteID: noteID, UserID: userID, ErrorType: "APIConnectionError", Reason: "timeout"}
+	event := domain.NoteGraphFailed{NoteID: uuid.NewV7(), UserID: uuid.NewV7()}
 
-	t.Run("publishes to user notifications channel", func(t *testing.T) {
+	t.Run("delegates to service", func(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		publisher := mocks.NewMockPublisher(ctrl)
+		service := mocks.NewMockService(ctrl)
 
-		publisher.EXPECT().
-			Publish(gomock.Any(), "notifications:"+userID.String(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, _ string, data any) error {
-				env, ok := data.(envelope[noteGraphFailed])
-				require.True(t, ok)
-				require.Equal(t, eventTypeFailed, env.Type)
-				require.Equal(t, noteID, env.Data.NoteID)
+		service.EXPECT().HandleFailed(gomock.Any(), event).Return(nil)
 
-				return nil
-			})
-
-		handler := NewFailedHandler(publisher, zerolog.Nop())
+		handler := NewFailedHandler(service, zerolog.Nop())
 		require.NoError(t, handler.Handle(context.Background(), event))
 	})
 
-	t.Run("returns publish error", func(t *testing.T) {
+	t.Run("returns service error", func(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		publisher := mocks.NewMockPublisher(ctrl)
+		service := mocks.NewMockService(ctrl)
 
-		publisher.EXPECT().
-			Publish(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(errors.New("centrifugo down"))
+		service.EXPECT().HandleFailed(gomock.Any(), event).Return(errors.New("service error"))
 
-		handler := NewFailedHandler(publisher, zerolog.Nop())
-		err := handler.Handle(context.Background(), event)
-		require.Error(t, err)
+		handler := NewFailedHandler(service, zerolog.Nop())
+		require.Error(t, handler.Handle(context.Background(), event))
 	})
 }

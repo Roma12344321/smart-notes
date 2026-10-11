@@ -1,0 +1,151 @@
+package graphresults
+
+import (
+	"context"
+	"fmt"
+	"uuid"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/800-lbs/smart-notes/internal/domain"
+	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
+	"github.com/800-lbs/smart-notes/internal/tracing"
+)
+
+type ConnManager interface {
+	GetConn() *pgxpool.Pool
+}
+
+type Storage struct {
+	connManager ConnManager
+}
+
+func New(connManager ConnManager) *Storage {
+	return &Storage{connManager: connManager}
+}
+
+func (s *Storage) ReplaceNoteLabels(
+	ctx context.Context,
+	userID, noteID uuid.UUID,
+	labels []domain.NoteEntity,
+) error {
+	ctx, span := otel.Tracer("graphresults.Storage").Start(
+		ctx,
+		"ReplaceNoteLabels",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+			attribute.Int("labelsCount", len(labels)),
+		),
+	)
+	defer span.End()
+
+	querier := txmanager.GetQuerier(ctx, s.connManager.GetConn())
+
+	const deleteQuery = `DELETE FROM note_labels WHERE note_id = $1`
+	if _, err := querier.Exec(ctx, deleteQuery, noteID); err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ReplaceNoteLabels delete: %w", err))
+	}
+
+	const insertQuery = `
+		INSERT INTO note_labels(note_id, user_id, name, summary)
+		VALUES ($1, $2, $3, $4)`
+
+	for _, label := range labels {
+		_, err := querier.Exec(ctx, insertQuery, noteID, userID, label.Name, label.Summary)
+		if err != nil {
+			return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ReplaceNoteLabels insert: %w", err))
+		}
+	}
+
+	return nil
+}
+
+func (s *Storage) UpsertEntities(ctx context.Context, userID uuid.UUID, entities []domain.GraphEntity) error {
+	ctx, span := otel.Tracer("graphresults.Storage").Start(
+		ctx,
+		"UpsertEntities",
+		trace.WithAttributes(
+			attribute.Stringer("userID", userID),
+			attribute.Int("entitiesCount", len(entities)),
+		),
+	)
+	defer span.End()
+
+	const query = `
+		INSERT INTO graph_entities(user_id, uuid, name, summary)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (user_id, uuid)
+		DO UPDATE SET name = EXCLUDED.name, summary = EXCLUDED.summary, updated_at = now()`
+
+	for _, entity := range entities {
+		_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
+			Exec(ctx, query, userID, entity.UUID, entity.Name, entity.Summary)
+		if err != nil {
+			return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpsertEntities: %w", err))
+		}
+	}
+
+	return nil
+}
+
+func (s *Storage) UpsertFacts(ctx context.Context, userID uuid.UUID, facts []domain.GraphFact) error {
+	ctx, span := otel.Tracer("graphresults.Storage").Start(
+		ctx,
+		"UpsertFacts",
+		trace.WithAttributes(
+			attribute.Stringer("userID", userID),
+			attribute.Int("factsCount", len(facts)),
+		),
+	)
+	defer span.End()
+
+	const query = `
+		INSERT INTO graph_facts(user_id, uuid, source_uuid, target_uuid, name, fact, expired_at, invalid_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (user_id, uuid)
+		DO UPDATE SET source_uuid = EXCLUDED.source_uuid, target_uuid = EXCLUDED.target_uuid,
+			name = EXCLUDED.name, fact = EXCLUDED.fact,
+			expired_at = EXCLUDED.expired_at, invalid_at = EXCLUDED.invalid_at, updated_at = now()`
+
+	for _, fact := range facts {
+		_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
+			Exec(ctx, query, userID, fact.UUID, fact.Source, fact.Target, fact.Name, fact.Fact,
+				fact.ExpiredAt, fact.InvalidAt)
+		if err != nil {
+			return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpsertFacts: %w", err))
+		}
+	}
+
+	return nil
+}
+
+func (s *Storage) SetGraphStatus(
+	ctx context.Context,
+	userID, noteID uuid.UUID,
+	status domain.GraphStatus,
+) error {
+	ctx, span := otel.Tracer("graphresults.Storage").Start(
+		ctx,
+		"SetGraphStatus",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+			attribute.String("status", string(status)),
+		),
+	)
+	defer span.End()
+
+	const query = `UPDATE notes SET graph_status = $1, updated_at = now() WHERE id = $2 AND user_id = $3`
+
+	_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
+		Exec(ctx, query, status, noteID, userID)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.SetGraphStatus: %w", err))
+	}
+
+	return nil
+}

@@ -49,6 +49,11 @@ services:
     build: .
     entrypoint: ["consumer"]
     environment:
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_DB_NAME: ${POSTGRES_DB_NAME}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       OTEL_ENDPOINT: ${OTEL_ENDPOINT}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-smart_notes_consumer}
       CONSUMER_BROKERS: ${CONSUMER_BROKERS}
