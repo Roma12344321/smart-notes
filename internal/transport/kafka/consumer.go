@@ -2,6 +2,8 @@ package kafka
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	"github.com/IBM/sarama"
 	"github.com/rs/zerolog"
@@ -11,7 +13,33 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/tracing"
+)
+
+func NewConsumerGroup(cfg *config.ConsumerConfig) (sarama.ConsumerGroup, error) {
+	saramaConfig := sarama.NewConfig()
+
+	saramaConfig.ClientID = cfg.ClientID
+	saramaConfig.Consumer.Return.Errors = true
+	saramaConfig.Consumer.Offsets.AutoCommit.Enable = true
+
+	if cfg.OffsetInitial == "oldest" {
+		saramaConfig.Consumer.Offsets.Initial = sarama.OffsetOldest
+	}
+
+	group, err := sarama.NewConsumerGroup(cfg.Brokers, cfg.GroupID, saramaConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to init sarama consumer group: %w", err)
+	}
+
+	return group, nil
+}
+
+const (
+	retryInitialBackoff = 1 * time.Second
+	retryMaxBackoff     = 30 * time.Second
+	retryMultiplier     = 2
 )
 
 type Consumer struct {
@@ -61,36 +89,61 @@ func (c *Consumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim saram
 				return nil
 			}
 
-			func() {
-				carrier := ConsumerMessageCarrier{msg: msg}
-				ctx := c.propagator.Extract(context.Background(), carrier)
-
-				ctx, span := otel.Tracer("kafka-consumer").
-					Start(ctx, msg.Topic+" process", trace.WithSpanKind(trace.SpanKindConsumer))
-				defer span.End()
-
-				eventType := carrier.Get("eventType")
-				span.SetAttributes(
-					attribute.String("messaging.system", "kafka"),
-					attribute.String("messaging.destination.name", msg.Topic),
-					attribute.Int64("messaging.kafka.partition", int64(msg.Partition)),
-					attribute.Int64("messaging.kafka.offset", msg.Offset),
-					attribute.String("messaging.kafka.event_type", eventType),
-				)
-
-				if err := c.router.Dispatch(ctx, msg, eventType); err != nil {
-					_ = tracing.AddErrorToSpan(span, err)
-					c.logger.Error().Ctx(ctx).Err(err).Str("topic", msg.Topic).Msg("failed to process message")
-
-					return
-				}
-
-				span.SetStatus(codes.Ok, "success")
-				session.MarkMessage(msg, "")
-			}()
+			processed := c.processMessage(session, msg)
+			if !processed {
+				return nil
+			}
 
 		case <-session.Context().Done():
 			return nil
 		}
+	}
+}
+
+// processMessage ретраит обработку сообщения бесконечно (ошибки логируются,
+// offset не коммитится до успеха). Возвращает false при shutdown посреди ретрая.
+func (c *Consumer) processMessage(session sarama.ConsumerGroupSession, msg *sarama.ConsumerMessage) bool {
+	carrier := ConsumerMessageCarrier{msg: msg}
+	ctx := c.propagator.Extract(context.Background(), carrier)
+
+	ctx, span := otel.Tracer("kafka-consumer").
+		Start(ctx, msg.Topic+" process", trace.WithSpanKind(trace.SpanKindConsumer))
+	defer span.End()
+
+	eventType := carrier.Get("eventType")
+	span.SetAttributes(
+		attribute.String("messaging.system", "kafka"),
+		attribute.String("messaging.destination.name", msg.Topic),
+		attribute.Int64("messaging.kafka.partition", int64(msg.Partition)),
+		attribute.Int64("messaging.kafka.offset", msg.Offset),
+		attribute.String("messaging.kafka.event_type", eventType),
+	)
+
+	backoff := retryInitialBackoff
+
+	for attempt := 1; ; attempt++ {
+		err := c.router.Dispatch(ctx, msg, eventType)
+		if err == nil {
+			span.SetStatus(codes.Ok, "success")
+			session.MarkMessage(msg, "")
+
+			return true
+		}
+
+		_ = tracing.AddErrorToSpan(span, err)
+		c.logger.Error().Ctx(ctx).Err(err).
+			Str("topic", msg.Topic).
+			Int64("offset", msg.Offset).
+			Int("attempt", attempt).
+			Dur("retry_in", backoff).
+			Msg("failed to process message, retrying")
+
+		select {
+		case <-time.After(backoff):
+		case <-session.Context().Done():
+			return false
+		}
+
+		backoff = min(backoff*retryMultiplier, retryMaxBackoff)
 	}
 }

@@ -45,6 +45,29 @@ services:
       - "traefik.http.routers.smart-notes.middlewares=cors-smart-notes"
       - "traefik.http.routers.smart-notes.service=smart-notes"
 
+  consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.consumer
+    environment:
+      CONSUMER_POSTGRES_HOST: ${POSTGRES_HOST}
+      CONSUMER_POSTGRES_PORT: ${POSTGRES_PORT}
+      CONSUMER_POSTGRES_DB_NAME: ${POSTGRES_DB_NAME}
+      CONSUMER_POSTGRES_USER: ${POSTGRES_USER}
+      CONSUMER_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CONSUMER_POSTGRES_CONN_MAX_CONNS: ${POSTGRES_MAX_CONNS:-25}
+      CONSUMER_POSTGRES_CONN_MIN_CONNS: ${POSTGRES_MIN_CONNS:-5}
+      CONSUMER_OTEL_ENDPOINT: ${OTEL_ENDPOINT}
+      CONSUMER_OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-smart_notes_consumer}
+      CONSUMER_BROKERS: ${CONSUMER_BROKERS}
+      CONSUMER_GROUP_ID: ${CONSUMER_GROUP_ID:-sn-graph-results}
+      CONSUMER_TOPIC_GRAPH_RESULTS: ${CONSUMER_TOPIC_GRAPH_RESULTS:-notes.graph.results}
+      CONSUMER_OFFSET_INITIAL: ${CONSUMER_OFFSET_INITIAL:-oldest}
+      CONSUMER_CENTRIFUGO_API_URL: ${CENTRIFUGO_API_URL:?}
+      CONSUMER_CENTRIFUGO_API_KEY: ${CENTRIFUGO_API_KEY:?}
+      CONSUMER_CENTRIFUGO_TIMEOUT: ${CENTRIFUGO_TIMEOUT:-5s}
+    restart: unless-stopped
+
 networks:
   default:
     name: coolify

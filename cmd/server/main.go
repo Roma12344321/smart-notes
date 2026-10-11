@@ -50,13 +50,13 @@ func main() {
 
 	logger := config.InitLogger(cfg.Logger)
 
-	tracer, err := tracing.InitTracer(ctx, cfg)
+	tracer, err := tracing.InitTracer(ctx, cfg.Tracing)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")
 	}
 	defer tracer.Shutdown(context.Background())
 
-	connMng, err := connManager.New(cfg)
+	connMng, err := connManager.New(cfg.Postgres, cfg.PostgresConn)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("could not create connection manager")
 	}

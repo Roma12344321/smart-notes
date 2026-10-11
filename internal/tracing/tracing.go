@@ -17,10 +17,10 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 )
 
-func InitTracer(ctx context.Context, cfg *config.Config) (*sdktrace.TracerProvider, error) {
+func InitTracer(ctx context.Context, cfg config.Tracing) (*sdktrace.TracerProvider, error) {
 	exporter, err := otlptracehttp.New(ctx,
 		otlptracehttp.WithInsecure(),
-		otlptracehttp.WithEndpoint(cfg.Tracing.OtelEndpoint),
+		otlptracehttp.WithEndpoint(cfg.OtelEndpoint),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("otlptracehttp.New: %w", err)
@@ -30,7 +30,7 @@ func InitTracer(ctx context.Context, cfg *config.Config) (*sdktrace.TracerProvid
 		sdktrace.WithBatcher(exporter),
 		sdktrace.WithResource(resource.NewWithAttributes(
 			semconv.SchemaURL,
-			semconv.ServiceName(cfg.Tracing.ServiceName),
+			semconv.ServiceName(cfg.ServiceName),
 		)),
 	)
 	otel.SetTracerProvider(tracerProvider)
