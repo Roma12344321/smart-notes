@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/IBM/sarama"
 	"github.com/rs/zerolog"
@@ -13,6 +14,25 @@ import (
 
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
+
+func NewConsumerGroup(brokers []string, clientID, groupID string, offsetOldest bool) (sarama.ConsumerGroup, error) {
+	saramaConfig := sarama.NewConfig()
+
+	saramaConfig.ClientID = clientID
+	saramaConfig.Consumer.Return.Errors = true
+	saramaConfig.Consumer.Offsets.AutoCommit.Enable = true
+
+	if offsetOldest {
+		saramaConfig.Consumer.Offsets.Initial = sarama.OffsetOldest
+	}
+
+	group, err := sarama.NewConsumerGroup(brokers, groupID, saramaConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to init sarama consumer group: %w", err)
+	}
+
+	return group, nil
+}
 
 type Consumer struct {
 	client     sarama.ConsumerGroup

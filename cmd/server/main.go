@@ -50,7 +50,7 @@ func main() {
 
 	logger := config.InitLogger(cfg.Logger)
 
-	tracer, err := tracing.InitTracer(ctx, cfg)
+	tracer, err := tracing.InitTracer(ctx, cfg.Tracing)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("failed to init tracer")
 	}

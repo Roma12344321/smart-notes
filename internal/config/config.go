@@ -8,11 +8,8 @@ import (
 
 type Config struct {
 	Logger  Logger
-	Tracing struct {
-		OtelEndpoint string `envconfig:"OTEL_ENDPOINT" default:"localhost:4318"`
-		ServiceName  string `envconfig:"OTEL_SERVICE_NAME" default:"smart_notes"`
-	}
-	Server struct {
+	Tracing Tracing
+	Server  struct {
 		ServerBind  string `envconfig:"SERVER_BIND" default:":9090"`
 		HealthBind  string `envconfig:"BIND_HEALTH" default:":9091"`
 		MetricsBind string `envconfig:"BIND_METRICS" default:":9093"`
@@ -90,5 +87,36 @@ func ParseMigrationConfig() (*MigrationConfig, error) {
 	return cfg, nil
 }
 
+type Tracing struct {
+	OtelEndpoint string `envconfig:"OTEL_ENDPOINT" default:"localhost:4318"`
+	ServiceName  string `envconfig:"OTEL_SERVICE_NAME" default:"smart_notes"`
+}
+
 type ConsumerConfig struct {
+	Logger   Logger
+	Tracing  Tracing
+	Consumer struct {
+		Brokers           []string `envconfig:"CONSUMER_BROKERS" default:"localhost:9092"`
+		ClientID          string   `envconfig:"CONSUMER_CLIENT_ID" default:"sn-kafka-consumer"`
+		GroupID           string   `envconfig:"CONSUMER_GROUP_ID" default:"sn-graph-results"`
+		TopicGraphResults string   `envconfig:"CONSUMER_TOPIC_GRAPH_RESULTS" default:"notes.graph.results"`
+		OffsetInitial     string   `envconfig:"CONSUMER_OFFSET_INITIAL" default:"oldest"`
+	}
+	Centrifugo struct {
+		APIURL  string        `envconfig:"CENTRIFUGO_API_URL" required:"true"`
+		APIKey  string        `envconfig:"CENTRIFUGO_API_KEY" required:"true"`
+		Timeout time.Duration `envconfig:"CENTRIFUGO_TIMEOUT" default:"5s"`
+	}
+}
+
+//nolint:wrapcheck
+func ParseConsumerConfig() (*ConsumerConfig, error) {
+	cfg := &ConsumerConfig{}
+
+	err := envconfig.Process("", cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
 }
