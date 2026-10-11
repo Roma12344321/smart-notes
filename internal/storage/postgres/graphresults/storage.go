@@ -130,6 +130,77 @@ func (s *Storage) UpsertFacts(ctx context.Context, userID uuid.UUID, facts []dom
 	return nil
 }
 
+func (s *Storage) ListEntities(ctx context.Context, userID uuid.UUID) ([]domain.GraphEntity, error) {
+	ctx, span := otel.Tracer("graphresults.Storage").Start(
+		ctx,
+		"ListEntities",
+		trace.WithAttributes(attribute.Stringer("userID", userID)),
+	)
+	defer span.End()
+
+	const query = `
+		SELECT uuid, name, summary
+		FROM graph_entities
+		WHERE user_id = $1
+		ORDER BY name`
+
+	rows, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Query(ctx, query, userID)
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.ListEntities: %w", err))
+	}
+
+	entities, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.GraphEntity, error) {
+		var entity domain.GraphEntity
+		err := row.Scan(&entity.UUID, &entity.Name, &entity.Summary)
+		if err != nil {
+			return entity, fmt.Errorf("scan entity: %w", err)
+		}
+
+		return entity, nil
+	})
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.ListEntities collect: %w", err))
+	}
+
+	return entities, nil
+}
+
+func (s *Storage) ListFacts(ctx context.Context, userID uuid.UUID) ([]domain.GraphFact, error) {
+	ctx, span := otel.Tracer("graphresults.Storage").Start(
+		ctx,
+		"ListFacts",
+		trace.WithAttributes(attribute.Stringer("userID", userID)),
+	)
+	defer span.End()
+
+	const query = `
+		SELECT uuid, source_uuid, target_uuid, name, fact, expired_at, invalid_at
+		FROM graph_facts
+		WHERE user_id = $1
+		ORDER BY updated_at DESC`
+
+	rows, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Query(ctx, query, userID)
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.ListFacts: %w", err))
+	}
+
+	facts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.GraphFact, error) {
+		var fact domain.GraphFact
+		err := row.Scan(&fact.UUID, &fact.Source, &fact.Target, &fact.Name, &fact.Fact,
+			&fact.ExpiredAt, &fact.InvalidAt)
+		if err != nil {
+			return fact, fmt.Errorf("scan fact: %w", err)
+		}
+
+		return fact, nil
+	})
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.ListFacts collect: %w", err))
+	}
+
+	return facts, nil
+}
+
 func (s *Storage) SetGraphStatus(
 	ctx context.Context,
 	userID, noteID uuid.UUID,

@@ -22,6 +22,8 @@ type Storage interface {
 	UpsertEntities(ctx context.Context, userID uuid.UUID, entities []domain.GraphEntity) error
 	UpsertFacts(ctx context.Context, userID uuid.UUID, facts []domain.GraphFact) error
 	SetGraphStatus(ctx context.Context, userID, noteID uuid.UUID, status domain.GraphStatus) error
+	ListEntities(ctx context.Context, userID uuid.UUID) ([]domain.GraphEntity, error)
+	ListFacts(ctx context.Context, userID uuid.UUID) ([]domain.GraphFact, error)
 }
 
 type Client interface {
@@ -138,4 +140,36 @@ func (s *Service) Failed(ctx context.Context, event domain.NoteGraphFailed) erro
 	}(context.WithoutCancel(ctx))
 
 	return nil
+}
+
+func (s *Service) Entities(ctx context.Context, userID uuid.UUID) ([]domain.GraphEntity, error) {
+	ctx, span := otel.Tracer("graphs.Service").Start(
+		ctx,
+		"Entities",
+		trace.WithAttributes(attribute.Stringer("userID", userID)),
+	)
+	defer span.End()
+
+	entities, err := s.storage.ListEntities(ctx, userID)
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("list entities: %w", err))
+	}
+
+	return entities, nil
+}
+
+func (s *Service) Facts(ctx context.Context, userID uuid.UUID) ([]domain.GraphFact, error) {
+	ctx, span := otel.Tracer("graphs.Service").Start(
+		ctx,
+		"Facts",
+		trace.WithAttributes(attribute.Stringer("userID", userID)),
+	)
+	defer span.End()
+
+	facts, err := s.storage.ListFacts(ctx, userID)
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("list facts: %w", err))
+	}
+
+	return facts, nil
 }

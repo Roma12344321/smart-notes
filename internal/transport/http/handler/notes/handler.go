@@ -25,6 +25,7 @@ var (
 
 type Service interface {
 	CreateNote(ctx context.Context, userID uuid.UUID, name, text string, fileIDs []uuid.UUID) (domain.Note, error)
+	ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Note, error)
 }
 
 type Handler struct {
@@ -41,13 +42,38 @@ type createNoteRequest struct {
 	FileIDs []uuid.UUID `json:"fileIDs"`
 }
 
+type labelResponse struct {
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+}
+
 type NoteResponse struct {
-	ID        uuid.UUID   `json:"id"`
-	Name      string      `json:"name"`
-	FileIDs   []uuid.UUID `json:"fileIDs"`
-	Text      string      `json:"text"`
-	CreatedAt time.Time   `json:"createdAt"`
-	UserID    uuid.UUID   `json:"userID"`
+	ID          uuid.UUID       `json:"id"`
+	Name        string          `json:"name"`
+	FileIDs     []uuid.UUID     `json:"fileIDs"`
+	Text        string          `json:"text"`
+	Labels      []labelResponse `json:"labels"`
+	GraphStatus string          `json:"graphStatus"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	UserID      uuid.UUID       `json:"userID"`
+}
+
+func newNoteResponse(note domain.Note) NoteResponse {
+	resp := NoteResponse{
+		ID:          note.ID,
+		Name:        note.Name,
+		FileIDs:     note.FileIDs,
+		Text:        note.Text,
+		Labels:      make([]labelResponse, 0, len(note.Labels)),
+		GraphStatus: string(note.GraphStatus),
+		CreatedAt:   note.CreatedAt,
+		UserID:      note.UserID,
+	}
+	for _, label := range note.Labels {
+		resp.Labels = append(resp.Labels, labelResponse{Name: label.Name, Summary: label.Summary})
+	}
+
+	return resp
 }
 
 // CreateNote создаёт заметку и публикует событие в Kafka
@@ -91,12 +117,34 @@ func (h *Handler) CreateNote(c *echo.Context) error {
 		return common.InternalServerError(err)
 	}
 
-	return c.JSON(http.StatusOK, common.Response{Data: NoteResponse{
-		ID:        note.ID,
-		Name:      note.Name,
-		FileIDs:   note.FileIDs,
-		Text:      note.Text,
-		CreatedAt: note.CreatedAt,
-		UserID:    note.UserID,
-	}})
+	return c.JSON(http.StatusOK, common.Response{Data: newNoteResponse(note)})
+}
+
+// ListNotes отдаёт заметки пользователя с лейблами и статусом обработки графом
+// @Summary      Список заметок
+// @Description  Возвращает все заметки пользователя (новые первыми) с лейблами и graphStatus
+// @Tags         notes
+// @Produce      json
+// @Success      200  {object}  common.Response{data=[]NoteResponse} "Заметки пользователя"
+// @Failure      401  {object}  common.Response                    "Не авторизован"
+// @Failure      500  {object}  common.Response                    "Внутренняя ошибка сервера"
+// @Security     BearerAuth
+// @Router       /api/v1/notes [get]
+func (h *Handler) ListNotes(c *echo.Context) error {
+	authCtx, err := common.AuthFromContext(c)
+	if err != nil {
+		return common.InternalServerError(err)
+	}
+
+	notes, err := h.service.ListNotes(c.Request().Context(), authCtx.UserID)
+	if err != nil {
+		return common.InternalServerError(err)
+	}
+
+	resp := make([]NoteResponse, 0, len(notes))
+	for _, note := range notes {
+		resp = append(resp, newNoteResponse(note))
+	}
+
+	return c.JSON(http.StatusOK, common.Response{Data: resp})
 }

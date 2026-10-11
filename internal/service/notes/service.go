@@ -16,6 +16,7 @@ import (
 
 type Storage interface {
 	CreateNote(ctx context.Context, note domain.Note) error
+	ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Note, error)
 }
 
 type FileStorage interface {
@@ -73,13 +74,14 @@ func (s *Service) CreateNote(
 
 	createdAt := time.Now()
 	note := domain.Note{
-		ID:        noteID,
-		UserID:    userID,
-		Name:      name,
-		Text:      text,
-		FileIDs:   fileIDs,
-		CreatedAt: createdAt,
-		UpdatedAt: createdAt,
+		ID:          noteID,
+		UserID:      userID,
+		Name:        name,
+		Text:        text,
+		FileIDs:     fileIDs,
+		GraphStatus: domain.GraphStatusPending,
+		CreatedAt:   createdAt,
+		UpdatedAt:   createdAt,
 	}
 
 	err := s.txManager.Do(ctx, func(ctx context.Context) error {
@@ -105,4 +107,20 @@ func (s *Service) CreateNote(
 	}
 
 	return note, nil
+}
+
+func (s *Service) ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Note, error) {
+	ctx, span := otel.Tracer("notes.Service").Start(
+		ctx,
+		"ListNotes",
+		trace.WithAttributes(attribute.Stringer("userID", userID)),
+	)
+	defer span.End()
+
+	notes, err := s.storage.ListNotes(ctx, userID)
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("list notes: %w", err))
+	}
+
+	return notes, nil
 }

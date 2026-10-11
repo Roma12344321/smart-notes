@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -49,4 +51,49 @@ func (s *Storage) CreateNote(ctx context.Context, note domain.Note) error {
 	}
 
 	return nil
+}
+
+func (s *Storage) ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Note, error) {
+	ctx, span := otel.Tracer("notes.Storage").Start(
+		ctx,
+		"ListNotes",
+		trace.WithAttributes(attribute.Stringer("userID", userID)),
+	)
+	defer span.End()
+
+	const query = `
+		SELECT n.id, n.user_id, n.name, n.text, n.created_at, n.updated_at,
+			COALESCE(n.graph_status, 'pending'),
+			COALESCE(array_agg(DISTINCT f.id) FILTER (WHERE f.id IS NOT NULL), '{}') AS file_ids,
+			COALESCE(jsonb_agg(DISTINCT jsonb_build_object('name', l.name, 'summary', l.summary))
+				FILTER (WHERE l.name IS NOT NULL), '[]') AS labels
+		FROM notes n
+		LEFT JOIN files f ON f.note_id = n.id AND f.deleted_at IS NULL
+		LEFT JOIN note_labels l ON l.note_id = n.id
+		WHERE n.user_id = $1 AND n.deleted_at IS NULL
+		GROUP BY n.id
+		ORDER BY n.created_at DESC`
+
+	rows, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Query(ctx, query, userID)
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.ListNotes: %w", err))
+	}
+
+	notes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Note, error) {
+		var note domain.Note
+		err := row.Scan(
+			&note.ID, &note.UserID, &note.Name, &note.Text, &note.CreatedAt, &note.UpdatedAt,
+			&note.GraphStatus, &note.FileIDs, &note.Labels,
+		)
+		if err != nil {
+			return note, fmt.Errorf("scan note: %w", err)
+		}
+
+		return note, nil
+	})
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("storage.ListNotes collect: %w", err))
+	}
+
+	return notes, nil
 }

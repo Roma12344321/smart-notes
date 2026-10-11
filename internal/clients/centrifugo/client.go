@@ -81,7 +81,11 @@ func (c *Client) Publish(ctx context.Context, channel string, data any) error {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return tracing.AddErrorToSpan(span, fmt.Errorf("centrifugo api error: status %d, body: %s", resp.StatusCode, string(body)))
+		return tracing.AddErrorToSpan(span, fmt.Errorf(
+			"centrifugo api error: status %d, body: %s",
+			resp.StatusCode,
+			string(body),
+		))
 	}
 
 	var apiResp struct {
@@ -91,7 +95,11 @@ func (c *Client) Publish(ctx context.Context, channel string, data any) error {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("decode response: %w", err))
 	}
 	if apiResp.Error != nil {
-		return tracing.AddErrorToSpan(span, fmt.Errorf("centrifugo api error: %d %s", apiResp.Error.Code, apiResp.Error.Message))
+		return tracing.AddErrorToSpan(span, fmt.Errorf(
+			"centrifugo api error: %d %s",
+			apiResp.Error.Code,
+			apiResp.Error.Message,
+		))
 	}
 
 	return nil
