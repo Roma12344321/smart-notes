@@ -25,7 +25,7 @@ func NewConsumer(client sarama.ConsumerGroup, router *Router, logger zerolog.Log
 	return &Consumer{
 		client:     client,
 		router:     router,
-		logger:     logger.With().Str("module", "kafka").Logger(),
+		logger:     logger.With().Str("module", "kafka-consumer").Logger(),
 		propagator: otel.GetTextMapPropagator(),
 	}
 }

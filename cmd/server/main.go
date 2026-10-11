@@ -38,7 +38,7 @@ import (
 
 const shutdownTimeout = 15 * time.Second
 
-//nolint:errcheck,funlen
+//nolint:errcheck,funlen,cyclop
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -104,6 +104,11 @@ func main() {
 	metricsServer := echo.New()
 	metricsServer.GET("/metrics", echoprometheus.NewHandler())
 
+	healthServer := echo.New()
+	healthServer.GET("/health", func(c *echo.Context) error {
+		return c.JSON(http.StatusOK, "ok")
+	})
+
 	errG, gCtx := errgroup.WithContext(ctx)
 
 	errG.Go(func() error {
@@ -128,6 +133,23 @@ func main() {
 
 		if err := startConfig.Start(gCtx, metricsServer); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("metrics server error: %w", err)
+		}
+
+		return nil
+	})
+
+	errG.Go(func() error {
+		startConfig := echo.StartConfig{
+			Address:         cfg.Server.HealthBind,
+			GracefulTimeout: shutdownTimeout,
+			HideBanner:      true,
+			HidePort:        true,
+		}
+
+		logger.Info().Msg("Starting health server at " + cfg.Server.HealthBind)
+
+		if err := startConfig.Start(gCtx, healthServer); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("health server error: %w", err)
 		}
 
 		return nil
