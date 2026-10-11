@@ -39,6 +39,7 @@ func NewConsumerGroup(cfg *config.ConsumerConfig) (sarama.ConsumerGroup, error) 
 const (
 	retryInitialBackoff = 1 * time.Second
 	retryMaxBackoff     = 30 * time.Second
+	retryMultiplier     = 2
 )
 
 type Consumer struct {
@@ -143,6 +144,6 @@ func (c *Consumer) processMessage(session sarama.ConsumerGroupSession, msg *sara
 			return false
 		}
 
-		backoff = min(backoff*2, retryMaxBackoff)
+		backoff = min(backoff*retryMultiplier, retryMaxBackoff)
 	}
 }
