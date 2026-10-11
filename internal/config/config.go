@@ -89,3 +89,6 @@ func ParseMigrationConfig() (*MigrationConfig, error) {
 
 	return cfg, nil
 }
+
+type ConsumerConfig struct {
+}
