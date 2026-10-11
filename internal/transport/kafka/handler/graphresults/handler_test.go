@@ -10,14 +10,13 @@ import (
 	"go.uber.org/mock/gomock"
 	"uuid"
 
-	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/kafka/handler/graphresults/mocks"
 )
 
 func TestIngestedHandler_Handle(t *testing.T) {
 	t.Parallel()
 
-	event := domain.NoteGraphIngested{NoteID: uuid.NewV7(), UserID: uuid.NewV7()}
+	event := noteGraphIngested{NoteID: uuid.NewV7(), UserID: uuid.NewV7()}
 
 	t.Run("delegates to service", func(t *testing.T) {
 		t.Parallel()
@@ -25,7 +24,7 @@ func TestIngestedHandler_Handle(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		service := mocks.NewMockService(ctrl)
 
-		service.EXPECT().HandleIngested(gomock.Any(), event).Return(nil)
+		service.EXPECT().Ingested(gomock.Any(), event.toDomain()).Return(nil)
 
 		handler := NewIngestedHandler(service, zerolog.Nop())
 		require.NoError(t, handler.Handle(context.Background(), event))
@@ -37,7 +36,7 @@ func TestIngestedHandler_Handle(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		service := mocks.NewMockService(ctrl)
 
-		service.EXPECT().HandleIngested(gomock.Any(), event).Return(errors.New("service error"))
+		service.EXPECT().Ingested(gomock.Any(), event.toDomain()).Return(errors.New("service error"))
 
 		handler := NewIngestedHandler(service, zerolog.Nop())
 		require.Error(t, handler.Handle(context.Background(), event))
@@ -47,7 +46,7 @@ func TestIngestedHandler_Handle(t *testing.T) {
 func TestFailedHandler_Handle(t *testing.T) {
 	t.Parallel()
 
-	event := domain.NoteGraphFailed{NoteID: uuid.NewV7(), UserID: uuid.NewV7()}
+	event := noteGraphFailed{NoteID: uuid.NewV7(), UserID: uuid.NewV7()}
 
 	t.Run("delegates to service", func(t *testing.T) {
 		t.Parallel()
@@ -55,7 +54,7 @@ func TestFailedHandler_Handle(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		service := mocks.NewMockService(ctrl)
 
-		service.EXPECT().HandleFailed(gomock.Any(), event).Return(nil)
+		service.EXPECT().Failed(gomock.Any(), event.toDomain()).Return(nil)
 
 		handler := NewFailedHandler(service, zerolog.Nop())
 		require.NoError(t, handler.Handle(context.Background(), event))
@@ -67,7 +66,7 @@ func TestFailedHandler_Handle(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		service := mocks.NewMockService(ctrl)
 
-		service.EXPECT().HandleFailed(gomock.Any(), event).Return(errors.New("service error"))
+		service.EXPECT().Failed(gomock.Any(), event.toDomain()).Return(errors.New("service error"))
 
 		handler := NewFailedHandler(service, zerolog.Nop())
 		require.Error(t, handler.Handle(context.Background(), event))

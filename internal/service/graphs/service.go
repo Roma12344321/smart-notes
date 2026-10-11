@@ -1,4 +1,4 @@
-package graphresults
+package graphs
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/800-lbs/smart-notes/internal/clients/centrifugo"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
@@ -23,7 +24,7 @@ type Storage interface {
 	SetGraphStatus(ctx context.Context, userID, noteID uuid.UUID, status domain.GraphStatus) error
 }
 
-type Publisher interface {
+type Client interface {
 	Publish(ctx context.Context, channel string, data any) error
 }
 
@@ -34,36 +35,28 @@ type TxManager interface {
 const (
 	eventTypeIngested = "NoteGraphIngested"
 	eventTypeFailed   = "NoteGraphFailed"
-
-	channelNamespaceGraph         = "graph"
-	channelNamespaceNotifications = "notifications"
 )
-
-type envelope[T any] struct {
-	Type string `json:"type"`
-	Data T      `json:"data"`
-}
 
 type Service struct {
 	logger    zerolog.Logger
 	storage   Storage
-	publisher Publisher
+	client    Client
 	txManager TxManager
 }
 
-func New(logger zerolog.Logger, storage Storage, publisher Publisher, txManager TxManager) *Service {
+func New(logger zerolog.Logger, storage Storage, client Client, txManager TxManager) *Service {
 	return &Service{
-		logger:    logger.With().Str("module", "graphresults.Service").Logger(),
+		logger:    logger.With().Str("module", "graphs.Service").Logger(),
 		storage:   storage,
-		publisher: publisher,
+		client:    client,
 		txManager: txManager,
 	}
 }
 
-func (s *Service) HandleIngested(ctx context.Context, event domain.NoteGraphIngested) error {
-	ctx, span := otel.Tracer("graphresults.Service").Start(
+func (s *Service) Ingested(ctx context.Context, event domain.NoteGraphIngested) error {
+	ctx, span := otel.Tracer("graphs.Service").Start(
 		ctx,
-		"HandleIngested",
+		"Ingested",
 		trace.WithAttributes(
 			attribute.Stringer("noteID", event.NoteID),
 			attribute.Stringer("userID", event.UserID),
@@ -88,27 +81,27 @@ func (s *Service) HandleIngested(ctx context.Context, event domain.NoteGraphInge
 			return fmt.Errorf("set graph status: %w", err)
 		}
 
-		// TODO: outbox
-		if err := s.publisher.Publish(ctx, graphChannel(event.UserID), envelope[domain.NoteGraphIngested]{
-			Type: eventTypeIngested,
-			Data: event,
-		}); err != nil {
-			return fmt.Errorf("publish ingested event to centrifugo: %w", err)
-		}
-
 		return nil
 	})
 	if err != nil {
 		return tracing.AddErrorToSpan(span, err)
 	}
 
+	// TODO: outbox
+	if err := s.client.Publish(ctx, centrifugo.GraphChannel(event.UserID), centrifugo.Notification{
+		Type: eventTypeIngested,
+		Data: newIngestedNotification(event),
+	}); err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("publish ingested event to centrifugo: %w", err))
+	}
+
 	return nil
 }
 
-func (s *Service) HandleFailed(ctx context.Context, event domain.NoteGraphFailed) error {
-	ctx, span := otel.Tracer("graphresults.Service").Start(
+func (s *Service) Failed(ctx context.Context, event domain.NoteGraphFailed) error {
+	ctx, span := otel.Tracer("graphs.Service").Start(
 		ctx,
-		"HandleFailed",
+		"Failed",
 		trace.WithAttributes(
 			attribute.Stringer("noteID", event.NoteID),
 			attribute.Stringer("userID", event.UserID),
@@ -122,27 +115,19 @@ func (s *Service) HandleFailed(ctx context.Context, event domain.NoteGraphFailed
 			return fmt.Errorf("set graph status: %w", err)
 		}
 
-		// TODO: outbox
-		if err := s.publisher.Publish(ctx, notificationsChannel(event.UserID), envelope[domain.NoteGraphFailed]{
-			Type: eventTypeFailed,
-			Data: event,
-		}); err != nil {
-			return fmt.Errorf("publish failed event to centrifugo: %w", err)
-		}
-
 		return nil
 	})
 	if err != nil {
 		return tracing.AddErrorToSpan(span, err)
 	}
 
+	// TODO: outbox
+	if err := s.client.Publish(ctx, centrifugo.NotificationsChannel(event.UserID), centrifugo.Notification{
+		Type: eventTypeFailed,
+		Data: newFailedNotification(event),
+	}); err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("publish failed event to centrifugo: %w", err))
+	}
+
 	return nil
-}
-
-func graphChannel(userID uuid.UUID) string {
-	return channelNamespaceGraph + ":" + userID.String()
-}
-
-func notificationsChannel(userID uuid.UUID) string {
-	return channelNamespaceNotifications + ":" + userID.String()
 }

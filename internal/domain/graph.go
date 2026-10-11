@@ -14,47 +14,47 @@ const (
 )
 
 type NoteEntity struct {
-	Name    string `json:"name"`
-	Summary string `json:"summary"`
+	Name    string
+	Summary string
 }
 
 type NoteFact struct {
-	UUID string `json:"uuid"`
-	Fact string `json:"fact"`
+	UUID uuid.UUID
+	Fact string
 }
 
 type GraphEntity struct {
-	UUID    uuid.UUID `json:"uuid"`
-	Name    string    `json:"name"`
-	Summary string    `json:"summary"`
+	UUID    uuid.UUID
+	Name    string
+	Summary string
 }
 
 type GraphFact struct {
-	UUID      uuid.UUID  `json:"uuid"`
-	Source    uuid.UUID  `json:"source"`
-	Target    uuid.UUID  `json:"target"`
-	Name      string     `json:"name"`
-	Fact      string     `json:"fact"`
-	ExpiredAt *time.Time `json:"expiredAt"`
-	InvalidAt *time.Time `json:"invalidAt"`
+	UUID      uuid.UUID
+	Source    uuid.UUID
+	Target    uuid.UUID
+	Name      string
+	Fact      string
+	ExpiredAt *time.Time
+	InvalidAt *time.Time
 }
 
 type NoteGraphIngested struct {
-	NoteID uuid.UUID `json:"noteID"`
-	UserID uuid.UUID `json:"userID"`
+	NoteID uuid.UUID
+	UserID uuid.UUID
 	Note   struct {
-		Entities []NoteEntity `json:"entities"`
-		Facts    []NoteFact   `json:"facts"`
-	} `json:"note"`
+		Entities []NoteEntity
+		Facts    []NoteFact
+	}
 	GraphDelta struct {
-		Entities []GraphEntity `json:"entities"`
-		Facts    []GraphFact   `json:"facts"`
-	} `json:"graphDelta"`
+		Entities []GraphEntity
+		Facts    []GraphFact
+	}
 }
 
 type NoteGraphFailed struct {
-	NoteID    uuid.UUID `json:"noteID"`
-	UserID    uuid.UUID `json:"userID"`
-	ErrorType string    `json:"errorType"`
-	Reason    string    `json:"reason"`
+	NoteID    uuid.UUID
+	UserID    uuid.UUID
+	ErrorType string
+	Reason    string
 }

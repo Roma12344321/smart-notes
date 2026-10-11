@@ -16,8 +16,8 @@ import (
 //go:generate mockgen -source=./handler.go -destination=./mocks/mocks.go -package mocks
 
 type Service interface {
-	HandleIngested(ctx context.Context, event domain.NoteGraphIngested) error
-	HandleFailed(ctx context.Context, event domain.NoteGraphFailed) error
+	Ingested(ctx context.Context, event domain.NoteGraphIngested) error
+	Failed(ctx context.Context, event domain.NoteGraphFailed) error
 }
 
 type IngestedHandler struct {
@@ -32,7 +32,7 @@ func NewIngestedHandler(service Service, logger zerolog.Logger) *IngestedHandler
 	}
 }
 
-func (h *IngestedHandler) Handle(ctx context.Context, event domain.NoteGraphIngested) error {
+func (h *IngestedHandler) Handle(ctx context.Context, event noteGraphIngested) error {
 	ctx, span := otel.Tracer("graphresults.IngestedHandler").Start(
 		ctx,
 		"Handle",
@@ -43,7 +43,7 @@ func (h *IngestedHandler) Handle(ctx context.Context, event domain.NoteGraphInge
 	)
 	defer span.End()
 
-	if err := h.service.HandleIngested(ctx, event); err != nil {
+	if err := h.service.Ingested(ctx, event.toDomain()); err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("handle ingested event: %w", err))
 	}
 
@@ -67,7 +67,7 @@ func NewFailedHandler(service Service, logger zerolog.Logger) *FailedHandler {
 	}
 }
 
-func (h *FailedHandler) Handle(ctx context.Context, event domain.NoteGraphFailed) error {
+func (h *FailedHandler) Handle(ctx context.Context, event noteGraphFailed) error {
 	ctx, span := otel.Tracer("graphresults.FailedHandler").Start(
 		ctx,
 		"Handle",
@@ -79,7 +79,7 @@ func (h *FailedHandler) Handle(ctx context.Context, event domain.NoteGraphFailed
 	)
 	defer span.End()
 
-	if err := h.service.HandleFailed(ctx, event); err != nil {
+	if err := h.service.Failed(ctx, event.toDomain()); err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("handle failed event: %w", err))
 	}
 

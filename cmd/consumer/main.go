@@ -11,9 +11,9 @@ import (
 	"github.com/IBM/sarama"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/800-lbs/smart-notes/internal/centrifugo"
+	"github.com/800-lbs/smart-notes/internal/clients/centrifugo"
 	"github.com/800-lbs/smart-notes/internal/config"
-	graphService "github.com/800-lbs/smart-notes/internal/service/graphresults"
+	graphService "github.com/800-lbs/smart-notes/internal/service/graphs"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
 	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphresults"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
