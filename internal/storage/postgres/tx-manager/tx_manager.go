@@ -41,6 +41,7 @@ func FromContext(ctx context.Context) (pgx.Tx, bool) {
 type Querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
 }
 
 // GetQuerier возвращает транзакцию из контекста, а если её нет — пул.

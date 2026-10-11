@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -54,11 +55,13 @@ func (s *Storage) ReplaceNoteLabels(
 		INSERT INTO note_labels(note_id, user_id, name, summary)
 		VALUES ($1, $2, $3, $4)`
 
+	batch := &pgx.Batch{}
 	for _, label := range labels {
-		_, err := querier.Exec(ctx, insertQuery, noteID, userID, label.Name, label.Summary)
-		if err != nil {
-			return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ReplaceNoteLabels insert: %w", err))
-		}
+		batch.Queue(insertQuery, noteID, userID, label.Name, label.Summary)
+	}
+
+	if err := querier.SendBatch(ctx, batch).Close(); err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ReplaceNoteLabels insert: %w", err))
 	}
 
 	return nil
@@ -81,12 +84,14 @@ func (s *Storage) UpsertEntities(ctx context.Context, userID uuid.UUID, entities
 		ON CONFLICT (user_id, uuid)
 		DO UPDATE SET name = EXCLUDED.name, summary = EXCLUDED.summary, updated_at = now()`
 
+	batch := &pgx.Batch{}
 	for _, entity := range entities {
-		_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
-			Exec(ctx, query, userID, entity.UUID, entity.Name, entity.Summary)
-		if err != nil {
-			return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpsertEntities: %w", err))
-		}
+		batch.Queue(query, userID, entity.UUID, entity.Name, entity.Summary)
+	}
+
+	err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).SendBatch(ctx, batch).Close()
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpsertEntities: %w", err))
 	}
 
 	return nil
@@ -111,13 +116,15 @@ func (s *Storage) UpsertFacts(ctx context.Context, userID uuid.UUID, facts []dom
 			name = EXCLUDED.name, fact = EXCLUDED.fact,
 			expired_at = EXCLUDED.expired_at, invalid_at = EXCLUDED.invalid_at, updated_at = now()`
 
+	batch := &pgx.Batch{}
 	for _, fact := range facts {
-		_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
-			Exec(ctx, query, userID, fact.UUID, fact.Source, fact.Target, fact.Name, fact.Fact,
-				fact.ExpiredAt, fact.InvalidAt)
-		if err != nil {
-			return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpsertFacts: %w", err))
-		}
+		batch.Queue(query, userID, fact.UUID, fact.Source, fact.Target, fact.Name, fact.Fact,
+			fact.ExpiredAt, fact.InvalidAt)
+	}
+
+	err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).SendBatch(ctx, batch).Close()
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpsertFacts: %w", err))
 	}
 
 	return nil

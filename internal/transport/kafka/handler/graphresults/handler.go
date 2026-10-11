@@ -5,8 +5,12 @@ import (
 	"fmt"
 
 	"github.com/rs/zerolog"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
 //go:generate mockgen -source=./handler.go -destination=./mocks/mocks.go -package mocks
@@ -29,8 +33,18 @@ func NewIngestedHandler(service Service, logger zerolog.Logger) *IngestedHandler
 }
 
 func (h *IngestedHandler) Handle(ctx context.Context, event domain.NoteGraphIngested) error {
+	ctx, span := otel.Tracer("graphresults.IngestedHandler").Start(
+		ctx,
+		"Handle",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", event.NoteID),
+			attribute.Stringer("userID", event.UserID),
+		),
+	)
+	defer span.End()
+
 	if err := h.service.HandleIngested(ctx, event); err != nil {
-		return fmt.Errorf("handle ingested event: %w", err)
+		return tracing.AddErrorToSpan(span, fmt.Errorf("handle ingested event: %w", err))
 	}
 
 	h.logger.Debug().
@@ -54,8 +68,19 @@ func NewFailedHandler(service Service, logger zerolog.Logger) *FailedHandler {
 }
 
 func (h *FailedHandler) Handle(ctx context.Context, event domain.NoteGraphFailed) error {
+	ctx, span := otel.Tracer("graphresults.FailedHandler").Start(
+		ctx,
+		"Handle",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", event.NoteID),
+			attribute.Stringer("userID", event.UserID),
+			attribute.String("errorType", event.ErrorType),
+		),
+	)
+	defer span.End()
+
 	if err := h.service.HandleFailed(ctx, event); err != nil {
-		return fmt.Errorf("handle failed event: %w", err)
+		return tracing.AddErrorToSpan(span, fmt.Errorf("handle failed event: %w", err))
 	}
 
 	h.logger.Debug().
