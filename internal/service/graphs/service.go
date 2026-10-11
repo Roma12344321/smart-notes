@@ -87,13 +87,17 @@ func (s *Service) Ingested(ctx context.Context, event domain.NoteGraphIngested) 
 		return tracing.AddErrorToSpan(span, err)
 	}
 
-	// TODO: outbox
-	if _ = s.client.Publish(ctx, centrifugo.GraphChannel(event.UserID), centrifugo.Notification{
-		Type: eventTypeIngested,
-		Data: newIngestedNotification(event),
-	}); err != nil {
-		return tracing.AddErrorToSpan(span, fmt.Errorf("publish ingested event to centrifugo: %w", err))
-	}
+	go func(ctx context.Context) {
+		if err := s.client.Publish(ctx, centrifugo.GraphChannel(event.UserID), centrifugo.Notification{
+			Type: eventTypeIngested,
+			Data: newIngestedNotification(event),
+		}); err != nil {
+			s.logger.Error().Err(err).Ctx(ctx).
+				Stringer("userID", event.UserID).
+				Stringer("noteID", event.NoteID).
+				Msg("publish Ingested event to centrifugo")
+		}
+	}(context.WithoutCancel(ctx))
 
 	return nil
 }
@@ -121,13 +125,17 @@ func (s *Service) Failed(ctx context.Context, event domain.NoteGraphFailed) erro
 		return tracing.AddErrorToSpan(span, err)
 	}
 
-	// TODO: outbox
-	if _ = s.client.Publish(ctx, centrifugo.NotificationsChannel(event.UserID), centrifugo.Notification{
-		Type: eventTypeFailed,
-		Data: newFailedNotification(event),
-	}); err != nil {
-		return tracing.AddErrorToSpan(span, fmt.Errorf("publish failed event to centrifugo: %w", err))
-	}
+	go func(ctx context.Context) {
+		if err := s.client.Publish(ctx, centrifugo.NotificationsChannel(event.UserID), centrifugo.Notification{
+			Type: eventTypeFailed,
+			Data: newFailedNotification(event),
+		}); err != nil {
+			s.logger.Error().Err(err).Ctx(ctx).
+				Stringer("userID", event.UserID).
+				Stringer("noteID", event.NoteID).
+				Msg("publish Failed event to centrifugo")
+		}
+	}(context.WithoutCancel(ctx))
 
 	return nil
 }
