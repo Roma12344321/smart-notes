@@ -88,7 +88,7 @@ func (s *Service) Ingested(ctx context.Context, event domain.NoteGraphIngested) 
 	}
 
 	// TODO: outbox
-	if err := s.client.Publish(ctx, centrifugo.GraphChannel(event.UserID), centrifugo.Notification{
+	if _ = s.client.Publish(ctx, centrifugo.GraphChannel(event.UserID), centrifugo.Notification{
 		Type: eventTypeIngested,
 		Data: newIngestedNotification(event),
 	}); err != nil {
@@ -122,7 +122,7 @@ func (s *Service) Failed(ctx context.Context, event domain.NoteGraphFailed) erro
 	}
 
 	// TODO: outbox
-	if err := s.client.Publish(ctx, centrifugo.NotificationsChannel(event.UserID), centrifugo.Notification{
+	if _ = s.client.Publish(ctx, centrifugo.NotificationsChannel(event.UserID), centrifugo.Notification{
 		Type: eventTypeFailed,
 		Data: newFailedNotification(event),
 	}); err != nil {
