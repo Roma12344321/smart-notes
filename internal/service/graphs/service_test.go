@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -42,10 +43,20 @@ func TestIngested(t *testing.T) {
 		storage.EXPECT().UpsertEntities(gomock.Any(), userID, event.GraphDelta.Entities).Return(nil)
 		storage.EXPECT().UpsertFacts(gomock.Any(), userID, event.GraphDelta.Facts).Return(nil)
 		storage.EXPECT().SetGraphStatus(gomock.Any(), userID, noteID, domain.GraphStatusProcessed).Return(nil)
-		client.EXPECT().Publish(gomock.Any(), "graph:"+userID.String(), gomock.Any()).Return(nil)
+		published := make(chan struct{})
+		client.EXPECT().Publish(gomock.Any(), "graph:"+userID.String(), gomock.Any()).
+			DoAndReturn(func(context.Context, string, any) error {
+				close(published)
+				return nil
+			})
 
 		svc := New(zerolog.Nop(), storage, client, txManager)
 		require.NoError(t, svc.Ingested(context.Background(), event))
+		select {
+		case <-published:
+		case <-time.After(time.Second):
+			t.Fatal("publish was not called")
+		}
 	})
 
 	t.Run("storage error aborts", func(t *testing.T) {
@@ -64,7 +75,7 @@ func TestIngested(t *testing.T) {
 		require.Error(t, svc.Ingested(context.Background(), event))
 	})
 
-	t.Run("publish error aborts", func(t *testing.T) {
+	t.Run("publish error does not fail", func(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
@@ -77,10 +88,20 @@ func TestIngested(t *testing.T) {
 		storage.EXPECT().UpsertEntities(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		storage.EXPECT().UpsertFacts(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		storage.EXPECT().SetGraphStatus(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		client.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(errors.New("centrifugo down"))
+		published := make(chan struct{})
+		client.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(context.Context, string, any) error {
+				close(published)
+				return errors.New("centrifugo down")
+			})
 
 		svc := New(zerolog.Nop(), storage, client, txManager)
-		require.Error(t, svc.Ingested(context.Background(), event))
+		require.NoError(t, svc.Ingested(context.Background(), event))
+		select {
+		case <-published:
+		case <-time.After(time.Second):
+			t.Fatal("publish was not called")
+		}
 	})
 }
 
@@ -101,13 +122,23 @@ func TestFailed(t *testing.T) {
 
 		runThroughTx(txManager)
 		storage.EXPECT().SetGraphStatus(gomock.Any(), userID, noteID, domain.GraphStatusFailed).Return(nil)
-		client.EXPECT().Publish(gomock.Any(), "notifications:"+userID.String(), gomock.Any()).Return(nil)
+		published := make(chan struct{})
+		client.EXPECT().Publish(gomock.Any(), "notifications:"+userID.String(), gomock.Any()).
+			DoAndReturn(func(context.Context, string, any) error {
+				close(published)
+				return nil
+			})
 
 		svc := New(zerolog.Nop(), storage, client, txManager)
 		require.NoError(t, svc.Failed(context.Background(), event))
+		select {
+		case <-published:
+		case <-time.After(time.Second):
+			t.Fatal("publish was not called")
+		}
 	})
 
-	t.Run("publish error aborts", func(t *testing.T) {
+	t.Run("publish error does not fail", func(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
@@ -117,9 +148,19 @@ func TestFailed(t *testing.T) {
 
 		runThroughTx(txManager)
 		storage.EXPECT().SetGraphStatus(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		client.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(errors.New("centrifugo down"))
+		published := make(chan struct{})
+		client.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(context.Context, string, any) error {
+				close(published)
+				return errors.New("centrifugo down")
+			})
 
 		svc := New(zerolog.Nop(), storage, client, txManager)
-		require.Error(t, svc.Failed(context.Background(), event))
+		require.NoError(t, svc.Failed(context.Background(), event))
+		select {
+		case <-published:
+		case <-time.After(time.Second):
+			t.Fatal("publish was not called")
+		}
 	})
 }

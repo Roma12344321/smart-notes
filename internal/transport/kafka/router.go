@@ -25,13 +25,13 @@ func NewRouter() *Router {
 	}
 }
 
-func (r *Router) Register[T any](topic string, handler Handler[T], eventType ...string) {
+func Register[T any](router *Router, topic string, handler Handler[T], eventType ...string) {
 	key := topic
 	if len(eventType) > 0 && eventType[0] != "" {
 		key = topic + "#" + eventType[0]
 	}
 
-	r.routes[key] = func(ctx context.Context, raw *sarama.ConsumerMessage) error {
+	router.routes[key] = func(ctx context.Context, raw *sarama.ConsumerMessage) error {
 		var payload T
 		if err := json.Unmarshal(raw.Value, &payload); err != nil {
 			return fmt.Errorf("decode %T: %w", payload, err)

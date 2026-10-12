@@ -46,7 +46,6 @@ type apiError struct {
 	Message string `json:"message"`
 }
 
-//nolint:lll
 func (c *Client) Publish(ctx context.Context, channel string, data any) error {
 	ctx, span := otel.Tracer("clients.centrifugo").Start(ctx, "Publish")
 	defer span.End()

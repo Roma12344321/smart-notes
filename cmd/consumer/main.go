@@ -56,8 +56,8 @@ func main() {
 	failedHandler := graphresults.NewFailedHandler(graphSvc, logger)
 
 	router := kafkaTransport.NewRouter()
-	router.Register(cfg.TopicGraphResults, ingestedHandler, "NoteGraphIngested")
-	router.Register(cfg.TopicGraphResults, failedHandler, "NoteGraphFailed")
+	kafkaTransport.Register(router, cfg.TopicGraphResults, ingestedHandler, "NoteGraphIngested")
+	kafkaTransport.Register(router, cfg.TopicGraphResults, failedHandler, "NoteGraphFailed")
 
 	group, err := kafkaTransport.NewConsumerGroup(cfg)
 	if err != nil {
