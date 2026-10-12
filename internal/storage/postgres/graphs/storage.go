@@ -1,4 +1,4 @@
-package graphresults
+package graphs
 
 import (
 	"context"
@@ -33,7 +33,7 @@ func (s *Storage) ReplaceNoteLabels(
 	userID, noteID uuid.UUID,
 	labels []domain.NoteEntity,
 ) error {
-	ctx, span := otel.Tracer("graphresults.Storage").Start(
+	ctx, span := otel.Tracer("graphs.Storage").Start(
 		ctx,
 		"ReplaceNoteLabels",
 		trace.WithAttributes(
@@ -68,7 +68,7 @@ func (s *Storage) ReplaceNoteLabels(
 }
 
 func (s *Storage) UpsertEntities(ctx context.Context, userID uuid.UUID, entities []domain.GraphEntity) error {
-	ctx, span := otel.Tracer("graphresults.Storage").Start(
+	ctx, span := otel.Tracer("graphs.Storage").Start(
 		ctx,
 		"UpsertEntities",
 		trace.WithAttributes(
@@ -98,7 +98,7 @@ func (s *Storage) UpsertEntities(ctx context.Context, userID uuid.UUID, entities
 }
 
 func (s *Storage) UpsertFacts(ctx context.Context, userID uuid.UUID, facts []domain.GraphFact) error {
-	ctx, span := otel.Tracer("graphresults.Storage").Start(
+	ctx, span := otel.Tracer("graphs.Storage").Start(
 		ctx,
 		"UpsertFacts",
 		trace.WithAttributes(
@@ -131,7 +131,7 @@ func (s *Storage) UpsertFacts(ctx context.Context, userID uuid.UUID, facts []dom
 }
 
 func (s *Storage) ListEntities(ctx context.Context, userID uuid.UUID) ([]domain.GraphEntity, error) {
-	ctx, span := otel.Tracer("graphresults.Storage").Start(
+	ctx, span := otel.Tracer("graphs.Storage").Start(
 		ctx,
 		"ListEntities",
 		trace.WithAttributes(attribute.Stringer("userID", userID)),
@@ -166,7 +166,7 @@ func (s *Storage) ListEntities(ctx context.Context, userID uuid.UUID) ([]domain.
 }
 
 func (s *Storage) ListFacts(ctx context.Context, userID uuid.UUID) ([]domain.GraphFact, error) {
-	ctx, span := otel.Tracer("graphresults.Storage").Start(
+	ctx, span := otel.Tracer("graphs.Storage").Start(
 		ctx,
 		"ListFacts",
 		trace.WithAttributes(attribute.Stringer("userID", userID)),
@@ -206,7 +206,7 @@ func (s *Storage) SetGraphStatus(
 	userID, noteID uuid.UUID,
 	status domain.GraphStatus,
 ) error {
-	ctx, span := otel.Tracer("graphresults.Storage").Start(
+	ctx, span := otel.Tracer("graphs.Storage").Start(
 		ctx,
 		"SetGraphStatus",
 		trace.WithAttributes(

@@ -24,7 +24,7 @@ import (
 	notesService "github.com/800-lbs/smart-notes/internal/service/notes"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
 	filesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/files"
-	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphresults"
+	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphs"
 	notesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/notes"
 	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/postgres/oauth-connections"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"

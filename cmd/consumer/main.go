@@ -15,7 +15,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 	graphService "github.com/800-lbs/smart-notes/internal/service/graphs"
 	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
-	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphresults"
+	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphs"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	kafkaTransport "github.com/800-lbs/smart-notes/internal/transport/kafka"

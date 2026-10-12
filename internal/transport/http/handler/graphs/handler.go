@@ -51,7 +51,7 @@ type factResponse struct {
 // @Failure      401  {object}  common.Response                      "Не авторизован"
 // @Failure      500  {object}  common.Response                      "Внутренняя ошибка сервера"
 // @Security     BearerAuth
-// @Router       /api/v1/entities [get]
+// @Router       /api/v1/graphs/entities [get]
 func (h *Handler) Entities(eCtx *echo.Context) error {
 	authCtx, err := common.AuthFromContext(eCtx)
 	if err != nil {
@@ -84,7 +84,7 @@ func (h *Handler) Entities(eCtx *echo.Context) error {
 // @Failure      401  {object}  common.Response                    "Не авторизован"
 // @Failure      500  {object}  common.Response                    "Внутренняя ошибка сервера"
 // @Security     BearerAuth
-// @Router       /api/v1/facts [get]
+// @Router       /api/v1/graphs/facts [get]
 func (h *Handler) Facts(eCtx *echo.Context) error {
 	authCtx, err := common.AuthFromContext(eCtx)
 	if err != nil {

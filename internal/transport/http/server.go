@@ -111,8 +111,11 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 		notesGroup.GET("", s.notesHandler.ListNotes)
 	}
 
-	apiV1Group.GET("/entities", s.graphsHandler.Entities, s.authMw.Middleware([]domain.Role{domain.RoleUser}))
-	apiV1Group.GET("/facts", s.graphsHandler.Facts, s.authMw.Middleware([]domain.Role{domain.RoleUser}))
+	graphsGroup := apiV1Group.Group("/graphs", s.authMw.Middleware([]domain.Role{domain.RoleUser}))
+	{
+		graphsGroup.GET("/entities", s.graphsHandler.Entities)
+		graphsGroup.GET("/facts", s.graphsHandler.Facts)
+	}
 
 	startConfig := echo.StartConfig{
 		Address:         addr,
