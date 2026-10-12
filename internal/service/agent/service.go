@@ -21,7 +21,7 @@ const factsLimit = 10
 
 type Storage interface {
 	CreateMessage(ctx context.Context, msg domain.AgentMessage) error
-	ListMessages(ctx context.Context, chatUserID uuid.UUID) ([]domain.AgentMessage, error)
+	ListMessages(ctx context.Context, userID uuid.UUID) ([]domain.AgentMessage, error)
 }
 
 type GraphSearch interface {
@@ -58,7 +58,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]do
 
 	now := time.Now().UTC()
 	userMsg := domain.AgentMessage{
-		ID: uuid.NewV7(), UserID: userID, ChatUserID: userID,
+		ID: uuid.NewV7(), UserID: userID,
 		Text: text, CreatedAt: now, UpdatedAt: now,
 	}
 
@@ -68,7 +68,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]do
 	}
 
 	botMsg := domain.AgentMessage{
-		ID: uuid.NewV7(), UserID: domain.BotID, ChatUserID: userID,
+		ID: uuid.NewV7(), UserID: userID, IsBot: true,
 		Text: answer(text, facts), CreatedAt: time.Now().UTC(),
 	}
 	botMsg.UpdatedAt = botMsg.CreatedAt

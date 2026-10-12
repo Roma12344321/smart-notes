@@ -50,7 +50,7 @@ func newMessageResponse(msg domain.AgentMessage) messageResponse {
 		ID:        msg.ID,
 		UserID:    msg.UserID,
 		Text:      msg.Text,
-		IsBot:     msg.UserID == domain.BotID,
+		IsBot:     msg.IsBot,
 		CreatedAt: msg.CreatedAt,
 	}
 }

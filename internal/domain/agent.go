@@ -6,10 +6,10 @@ import (
 )
 
 type AgentMessage struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	ChatUserID uuid.UUID
-	Text       string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	IsBot     bool
+	Text      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
