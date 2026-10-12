@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"uuid"
 
@@ -39,12 +40,17 @@ func (s *Storage) CreateMessage(ctx context.Context, msg domain.AgentMessage) er
 	)
 	defer span.End()
 
-	const query = `
-		INSERT INTO messages (id, user_id, is_bot, text, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6)`
+	sourcesJSON, err := json.Marshal(msg.Sources)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateMessage marshal sources: %w", err))
+	}
 
-	_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Exec(
-		ctx, query, msg.ID, msg.UserID, msg.IsBot, msg.Text, msg.CreatedAt, msg.UpdatedAt)
+	const query = `
+		INSERT INTO messages (id, user_id, is_bot, text, sources, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`
+
+	_, err = txmanager.GetQuerier(ctx, s.connManager.GetConn()).Exec(
+		ctx, query, msg.ID, msg.UserID, msg.IsBot, msg.Text, sourcesJSON, msg.CreatedAt, msg.UpdatedAt)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.CreateMessage: %w", err))
 	}
@@ -61,7 +67,7 @@ func (s *Storage) ListMessages(ctx context.Context, userID uuid.UUID) ([]domain.
 	defer span.End()
 
 	const query = `
-		SELECT id, user_id, is_bot, text, created_at, updated_at
+		SELECT id, user_id, is_bot, text, sources, created_at, updated_at
 		FROM messages
 		WHERE user_id = $1 AND deleted_at IS NULL
 		ORDER BY created_at`
@@ -73,9 +79,13 @@ func (s *Storage) ListMessages(ctx context.Context, userID uuid.UUID) ([]domain.
 
 	messages, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.AgentMessage, error) {
 		var msg domain.AgentMessage
-		err := row.Scan(&msg.ID, &msg.UserID, &msg.IsBot, &msg.Text, &msg.CreatedAt, &msg.UpdatedAt)
+		var sourcesJSON []byte
+		err := row.Scan(&msg.ID, &msg.UserID, &msg.IsBot, &msg.Text, &sourcesJSON, &msg.CreatedAt, &msg.UpdatedAt)
 		if err != nil {
 			return msg, fmt.Errorf("scan message: %w", err)
+		}
+		if err := json.Unmarshal(sourcesJSON, &msg.Sources); err != nil {
+			return msg, fmt.Errorf("unmarshal sources: %w", err)
 		}
 
 		return msg, nil

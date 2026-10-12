@@ -38,19 +38,25 @@ type chatRequest struct {
 }
 
 type messageResponse struct {
-	ID        uuid.UUID `json:"id"`
-	UserID    uuid.UUID `json:"userID"`
-	Text      string    `json:"text"`
-	IsBot     bool      `json:"isBot"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        uuid.UUID   `json:"id"`
+	UserID    uuid.UUID   `json:"userID"`
+	Text      string      `json:"text"`
+	IsBot     bool        `json:"isBot"`
+	Sources   []uuid.UUID `json:"sources"`
+	CreatedAt time.Time   `json:"createdAt"`
 }
 
 func newMessageResponse(msg domain.AgentMessage) messageResponse {
+	sources := msg.Sources
+	if sources == nil {
+		sources = []uuid.UUID{}
+	}
 	return messageResponse{
 		ID:        msg.ID,
 		UserID:    msg.UserID,
 		Text:      msg.Text,
 		IsBot:     msg.IsBot,
+		Sources:   sources,
 		CreatedAt: msg.CreatedAt,
 	}
 }

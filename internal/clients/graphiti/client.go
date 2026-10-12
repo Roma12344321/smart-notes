@@ -28,11 +28,12 @@ func New(baseURL string, timeout time.Duration) *Client {
 }
 
 type Fact struct {
-	UUID      string  `json:"uuid"`
-	Fact      string  `json:"fact"`
-	Name      string  `json:"name"`
-	ValidAt   *string `json:"valid_at"`
-	ExpiredAt *string `json:"expired_at"`
+	UUID      string   `json:"uuid"`
+	Fact      string   `json:"fact"`
+	Name      string   `json:"name"`
+	ValidAt   *string  `json:"valid_at"`
+	ExpiredAt *string  `json:"expired_at"`
+	NoteIDs   []string `json:"noteIDs"`
 }
 
 type searchResponse struct {

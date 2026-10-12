@@ -69,7 +69,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]do
 
 	botMsg := domain.AgentMessage{
 		ID: uuid.NewV7(), UserID: userID, IsBot: true,
-		Text: answer(text, facts), CreatedAt: time.Now().UTC(),
+		Text: answer(text, facts), Sources: factSources(facts), CreatedAt: time.Now().UTC(),
 	}
 	botMsg.UpdatedAt = botMsg.CreatedAt
 
@@ -104,6 +104,27 @@ func (s *Service) Messages(ctx context.Context, userID uuid.UUID) ([]domain.Agen
 	}
 
 	return messages, nil
+}
+
+// factSources — дедуплицированный список заметок-источников фактов ответа.
+func factSources(facts []graphiti.Fact) []uuid.UUID {
+	seen := make(map[uuid.UUID]struct{})
+	out := make([]uuid.UUID, 0, len(facts))
+	for _, f := range facts {
+		for _, raw := range f.NoteIDs {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
+	}
+
+	return out
 }
 
 func answer(_ string, facts []graphiti.Fact) string {
