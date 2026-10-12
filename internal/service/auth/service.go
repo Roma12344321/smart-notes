@@ -18,6 +18,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/jwt"
+	"github.com/800-lbs/smart-notes/internal/service/events"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
@@ -35,11 +36,16 @@ type TxManager interface {
 	Do(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
+type EventRecorder interface {
+	Record(ctx context.Context, userID uuid.UUID, event string, props map[string]any)
+}
+
 type Service struct {
 	jwtManager       *jwt.Manager
 	storage          Storage
 	oauthStorage     OAuthStorage
 	txManager        TxManager
+	events           EventRecorder
 	initDataMaxAge   time.Duration
 	telegramBotToken string
 }
@@ -59,6 +65,13 @@ func New(
 		initDataMaxAge:   cfg.InitDataMaxAge,
 		telegramBotToken: cfg.TelegramBotToken,
 	}
+}
+
+// WithEvents подключает рекордер продуктовых событий (nil = выключено).
+func (s *Service) WithEvents(rec EventRecorder) *Service {
+	s.events = rec
+
+	return s
 }
 
 func (s *Service) Login(ctx context.Context, username, password string) (string, error) {
@@ -148,6 +161,8 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 			return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
 		}
 
+		s.record(ctx, user.ID, events.EventAppOpened, map[string]any{"via": "telegram"})
+
 		return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 	}
 
@@ -190,7 +205,17 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
 	}
 
+	s.record(ctx, user.ID, events.EventUserRegistered, map[string]any{"via": "telegram"})
+	s.record(ctx, user.ID, events.EventAppOpened, map[string]any{"via": "telegram"})
+
 	return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
+}
+
+// record — best-effort запись продуктового события (nil-safe).
+func (s *Service) record(ctx context.Context, userID uuid.UUID, event string, props map[string]any) {
+	if s.events != nil {
+		s.events.Record(ctx, userID, event, props)
+	}
 }
 
 func (s *Service) createUserWithConnection(ctx context.Context, user domain.User, connection domain.Connection) error {

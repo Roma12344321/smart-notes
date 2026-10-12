@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/service/events"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
@@ -33,11 +34,16 @@ type TxManager interface {
 	Do(ctx context.Context, process func(ctx context.Context) error) error
 }
 
+type EventRecorder interface {
+	Record(ctx context.Context, userID uuid.UUID, event string, props map[string]any)
+}
+
 type Service struct {
 	storage   Storage
 	files     FileStorage
 	publisher EventPublisher
 	txManager TxManager
+	events    EventRecorder
 }
 
 func New(
@@ -52,6 +58,13 @@ func New(
 		publisher: publisher,
 		txManager: txManager,
 	}
+}
+
+// WithEvents подключает рекордер продуктовых событий (nil = выключено).
+func (s *Service) WithEvents(rec EventRecorder) *Service {
+	s.events = rec
+
+	return s
 }
 
 func (s *Service) CreateNote(
@@ -106,6 +119,11 @@ func (s *Service) CreateNote(
 	})
 	if err != nil {
 		return domain.Note{}, tracing.AddErrorToSpan(span, err)
+	}
+
+	if s.events != nil {
+		s.events.Record(ctx, userID, events.EventNoteCreated,
+			map[string]any{"noteID": note.ID.String(), "files": len(fileIDs)})
 	}
 
 	return note, nil

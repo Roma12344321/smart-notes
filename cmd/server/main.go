@@ -21,6 +21,7 @@ import (
 	notesPublisher "github.com/800-lbs/smart-notes/internal/kafka/publisher/notes"
 	agentService "github.com/800-lbs/smart-notes/internal/service/agent"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
+	eventsService "github.com/800-lbs/smart-notes/internal/service/events"
 	filesService "github.com/800-lbs/smart-notes/internal/service/files"
 	graphsService "github.com/800-lbs/smart-notes/internal/service/graphs"
 	notesService "github.com/800-lbs/smart-notes/internal/service/notes"
@@ -89,11 +90,15 @@ func main() {
 
 	filesSvc := filesService.New(logger, filesSt, s3Client)
 
+	eventsRec := eventsService.New(logger, connMng)
+
 	jwtManager := jwt.New(cfg.JWTSecret)
-	authSvc := authService.New(cfg, jwtManager, usersStorage, oauthStorage, txManager)
+	authSvc := authService.New(cfg, jwtManager, usersStorage, oauthStorage, txManager).
+		WithEvents(eventsRec)
 
 	notesSt := notesStorage.New(connMng)
-	notesSvc := notesService.New(notesSt, filesSt, notesPubl, txManager)
+	notesSvc := notesService.New(notesSt, filesSt, notesPubl, txManager).
+		WithEvents(eventsRec)
 
 	// чтение materialized view графа; publish-клиент на сервере не нужен
 	graphSt := graphStorage.New(connMng)
@@ -101,7 +106,8 @@ func main() {
 
 	graphitiClient := graphiti.New(cfg.Graphiti.URL, cfg.Graphiti.Timeout)
 	messagesSt := messagesStorage.New(connMng)
-	agentSvc := agentService.New(logger, messagesSt, graphitiClient, txManager)
+	agentSvc := agentService.New(logger, messagesSt, graphitiClient, txManager).
+		WithEvents(eventsRec)
 
 	authHndlr := authHandler.New(authSvc)
 	filesHndlr := filesHandler.New(cfg, filesSvc)

@@ -13,6 +13,7 @@ import (
 
 	"github.com/800-lbs/smart-notes/internal/clients/graphiti"
 	"github.com/800-lbs/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/service/events"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
@@ -31,11 +32,16 @@ type TxManager interface {
 	Do(ctx context.Context, process func(ctx context.Context) error) error
 }
 
+type EventRecorder interface {
+	Record(ctx context.Context, userID uuid.UUID, event string, props map[string]any)
+}
+
 type Service struct {
 	logger    zerolog.Logger
 	storage   Storage
 	agent     GraphAgent
 	txManager TxManager
+	events    EventRecorder
 }
 
 func New(logger zerolog.Logger, storage Storage, agent GraphAgent, txManager TxManager) *Service {
@@ -45,6 +51,13 @@ func New(logger zerolog.Logger, storage Storage, agent GraphAgent, txManager TxM
 		agent:     agent,
 		txManager: txManager,
 	}
+}
+
+// WithEvents подключает рекордер продуктовых событий (nil = выключено).
+func (s *Service) WithEvents(rec EventRecorder) *Service {
+	s.events = rec
+
+	return s
 }
 
 func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]domain.AgentMessage, error) {
@@ -85,6 +98,10 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]do
 	})
 	if err != nil {
 		return nil, tracing.AddErrorToSpan(span, err)
+	}
+
+	if s.events != nil {
+		s.events.Record(ctx, userID, events.EventAgentMessage, nil)
 	}
 
 	return []domain.AgentMessage{userMsg, botMsg}, nil
