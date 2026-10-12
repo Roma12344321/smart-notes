@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 	"uuid"
 
@@ -17,15 +16,15 @@ import (
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
-const factsLimit = 10
+const contextLimit = 10
 
 type Storage interface {
 	CreateMessage(ctx context.Context, msg domain.AgentMessage) error
 	ListMessages(ctx context.Context, userID uuid.UUID) ([]domain.AgentMessage, error)
 }
 
-type GraphSearch interface {
-	Search(ctx context.Context, userID, query string, limit int) ([]graphiti.Fact, error)
+type GraphAgent interface {
+	Agent(ctx context.Context, userID, query string, limit int) (*graphiti.AgentResponse, error)
 }
 
 type TxManager interface {
@@ -35,15 +34,15 @@ type TxManager interface {
 type Service struct {
 	logger    zerolog.Logger
 	storage   Storage
-	search    GraphSearch
+	agent     GraphAgent
 	txManager TxManager
 }
 
-func New(logger zerolog.Logger, storage Storage, search GraphSearch, txManager TxManager) *Service {
+func New(logger zerolog.Logger, storage Storage, agent GraphAgent, txManager TxManager) *Service {
 	return &Service{
 		logger:    logger.With().Str("module", "agent.Service").Logger(),
 		storage:   storage,
-		search:    search,
+		agent:     agent,
 		txManager: txManager,
 	}
 }
@@ -62,14 +61,15 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]do
 		Text: text, CreatedAt: now, UpdatedAt: now,
 	}
 
-	facts, err := s.search.Search(ctx, userID.String(), text, factsLimit)
+	// RAG-эндпоинт graphiti: поиск по графу → LLM-ответ со ссылками [n]
+	resp, err := s.agent.Agent(ctx, userID.String(), text, contextLimit)
 	if err != nil {
-		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("graph search: %w", err))
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("graph agent: %w", err))
 	}
 
 	botMsg := domain.AgentMessage{
 		ID: uuid.NewV7(), UserID: userID, IsBot: true,
-		Text: answer(text, facts), Sources: factSources(facts), CreatedAt: time.Now().UTC(),
+		Text: resp.Answer, Sources: parseSources(resp.Sources), CreatedAt: time.Now().UTC(),
 	}
 	botMsg.UpdatedAt = botMsg.CreatedAt
 
@@ -106,37 +106,16 @@ func (s *Service) Messages(ctx context.Context, userID uuid.UUID) ([]domain.Agen
 	return messages, nil
 }
 
-// factSources — дедуплицированный список заметок-источников фактов ответа.
-func factSources(facts []graphiti.Fact) []uuid.UUID {
-	seen := make(map[uuid.UUID]struct{})
-	out := make([]uuid.UUID, 0, len(facts))
-	for _, f := range facts {
-		for _, raw := range f.NoteIDs {
-			id, err := uuid.Parse(raw)
-			if err != nil {
-				continue
-			}
-			if _, ok := seen[id]; ok {
-				continue
-			}
-			seen[id] = struct{}{}
+// parseSources — noteID-строки ответа graphiti → uuid (порядок сохраняем:
+// это номера ссылок [n] в тексте ответа).
+func parseSources(raw []string) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(raw))
+	for _, s := range raw {
+		id, err := uuid.Parse(s)
+		if err == nil {
 			out = append(out, id)
 		}
 	}
 
 	return out
-}
-
-func answer(_ string, facts []graphiti.Fact) string {
-	if len(facts) == 0 {
-		return "Пока ничего не знаю об этом. Расскажи мне больше — я запомню."
-	}
-
-	lines := make([]string, 0, len(facts)+1)
-	lines = append(lines, "Вот что я знаю:")
-	for _, f := range facts {
-		lines = append(lines, "— "+f.Fact)
-	}
-
-	return strings.Join(lines, "\n")
 }
