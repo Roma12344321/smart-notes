@@ -75,9 +75,17 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, text string) ([]do
 	}
 
 	// RAG-эндпоинт graphiti: поиск по графу → LLM-ответ со ссылками [n]
+	started := time.Now()
 	resp, err := s.agent.Agent(ctx, userID.String(), text, contextLimit)
 	if err != nil {
 		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("graph agent: %w", err))
+	}
+
+	if s.events != nil {
+		s.events.Record(ctx, userID, events.EventLLMCall, map[string]any{
+			"latency_ms": time.Since(started).Milliseconds(),
+			"sources":    len(resp.Sources),
+		})
 	}
 
 	botMsg := domain.AgentMessage{

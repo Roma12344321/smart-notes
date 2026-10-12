@@ -13,7 +13,6 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-
 	"github.com/labstack/echo/v5"
 
 	"github.com/800-lbs/smart-notes/internal/config"
@@ -155,6 +154,7 @@ func (h *Handler) Download(c *echo.Context) error {
 	resp.Header().Set(echo.HeaderContentType, file.MimeType)
 	resp.Header().Set(echo.HeaderContentDisposition,
 		"inline; filename*=UTF-8''"+url.PathEscape(file.FileName))
+
 	return c.Stream(http.StatusOK, file.MimeType, body)
 }
 

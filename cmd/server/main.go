@@ -88,9 +88,10 @@ func main() {
 
 	notesPubl := notesPublisher.NewPublisher(cfg, producer)
 
-	filesSvc := filesService.New(logger, filesSt, s3Client)
-
 	eventsRec := eventsService.New(logger, connMng)
+
+	filesSvc := filesService.New(logger, filesSt, s3Client).
+		WithEvents(eventsRec)
 
 	jwtManager := jwt.New(cfg.JWTSecret)
 	authSvc := authService.New(cfg, jwtManager, usersStorage, oauthStorage, txManager).

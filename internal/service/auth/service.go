@@ -161,7 +161,7 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 			return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
 		}
 
-		s.record(ctx, user.ID, events.EventAppOpened, map[string]any{"via": "telegram"})
+		s.record(ctx, user.ID, events.EventAppOpened, map[string]any{events.PropVia: domain.ProviderTelegram})
 
 		return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 	}
@@ -205,8 +205,8 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
 	}
 
-	s.record(ctx, user.ID, events.EventUserRegistered, map[string]any{"via": "telegram"})
-	s.record(ctx, user.ID, events.EventAppOpened, map[string]any{"via": "telegram"})
+	s.record(ctx, user.ID, events.EventUserRegistered, map[string]any{events.PropVia: domain.ProviderTelegram})
+	s.record(ctx, user.ID, events.EventAppOpened, map[string]any{events.PropVia: domain.ProviderTelegram})
 
 	return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
 }

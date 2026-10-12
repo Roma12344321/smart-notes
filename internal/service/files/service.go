@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
+	"github.com/800-lbs/smart-notes/internal/service/events"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 )
 
@@ -36,10 +37,15 @@ type Storage interface {
 	GetByID(ctx context.Context, userID, fileID uuid.UUID) (domain.File, error)
 }
 
+type EventRecorder interface {
+	Record(ctx context.Context, userID uuid.UUID, event string, props map[string]any)
+}
+
 type Service struct {
 	logger  zerolog.Logger
 	storage Storage
 	s3      S3Client
+	events  EventRecorder
 }
 
 func New(logger zerolog.Logger, storage Storage, s3 S3Client) *Service {
@@ -48,6 +54,13 @@ func New(logger zerolog.Logger, storage Storage, s3 S3Client) *Service {
 		storage: storage,
 		s3:      s3,
 	}
+}
+
+// WithEvents подключает рекордер продуктовых событий (nil = выключено).
+func (s *Service) WithEvents(rec EventRecorder) *Service {
+	s.events = rec
+
+	return s
 }
 
 func (s *Service) Upload(
@@ -97,6 +110,11 @@ func (s *Service) Upload(
 		}
 
 		return uuid.Nil(), tracing.AddErrorToSpan(span, fmt.Errorf("save file pending: %w", err))
+	}
+
+	if s.events != nil {
+		s.events.Record(ctx, userID, events.EventFileUploaded,
+			map[string]any{"mime": mimeType, "size": size})
 	}
 
 	return fileID, nil

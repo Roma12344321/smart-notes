@@ -51,6 +51,7 @@ func newMessageResponse(msg domain.AgentMessage) messageResponse {
 	if sources == nil {
 		sources = []uuid.UUID{}
 	}
+
 	return messageResponse{
 		ID:        msg.ID,
 		UserID:    msg.UserID,

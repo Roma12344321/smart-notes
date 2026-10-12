@@ -6,7 +6,6 @@ package events
 import (
 	"context"
 	"encoding/json"
-
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,7 +17,12 @@ const (
 	EventUserRegistered = "user_registered"
 	EventNoteCreated    = "note_created"
 	EventAgentMessage   = "agent_message"
+	EventLLMCall        = "llm_call"
+	EventFileUploaded   = "file_uploaded"
 )
+
+// PropVia — ключ props с источником события (канал входа).
+const PropVia = "via"
 
 type ConnManager interface {
 	GetConn() *pgxpool.Pool
