@@ -65,6 +65,9 @@ func (s *Storage) ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Not
 		SELECT n.id, n.user_id, n.name, n.text, n.created_at, n.updated_at,
 			COALESCE(n.graph_status, 'pending'),
 			COALESCE(array_agg(DISTINCT f.id) FILTER (WHERE f.id IS NOT NULL), '{}') AS file_ids,
+			COALESCE(jsonb_agg(DISTINCT jsonb_build_object(
+				'id', f.id, 'name', f.file_name, 'mime', f.mime_type, 'size', f.size_bytes))
+				FILTER (WHERE f.id IS NOT NULL), '[]') AS files,
 			COALESCE(jsonb_agg(DISTINCT jsonb_build_object('name', l.name, 'summary', l.summary))
 				FILTER (WHERE l.name IS NOT NULL), '[]') AS labels
 		FROM notes n
@@ -83,7 +86,7 @@ func (s *Storage) ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Not
 		var note domain.Note
 		err := row.Scan(
 			&note.ID, &note.UserID, &note.Name, &note.Text, &note.CreatedAt, &note.UpdatedAt,
-			&note.GraphStatus, &note.FileIDs, &note.Labels,
+			&note.GraphStatus, &note.FileIDs, &note.Files, &note.Labels,
 		)
 		if err != nil {
 			return note, fmt.Errorf("scan note: %w", err)

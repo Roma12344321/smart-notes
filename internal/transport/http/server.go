@@ -111,6 +111,7 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	filesGroup := apiV1Group.Group("/files", s.authMw.Middleware([]domain.Role{domain.RoleUser}))
 	{
 		filesGroup.POST("", s.filesHandler.Upload)
+		filesGroup.GET("/:id", s.filesHandler.Download)
 	}
 
 	notesGroup := apiV1Group.Group("/notes", s.authMw.Middleware([]domain.Role{domain.RoleUser}))

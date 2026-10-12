@@ -80,6 +80,32 @@ func (s *Storage) UploadStream(
 	return nil
 }
 
+// DownloadStream — GetObject тела файла; закрывать вызывающему.
+func (s *Storage) DownloadStream(
+	ctx context.Context,
+	userID, fileID uuid.UUID,
+) (io.ReadCloser, error) {
+	ctx, span := otel.Tracer("s3.Storage").Start(
+		ctx,
+		"DownloadStream",
+		trace.WithAttributes(
+			attribute.Stringer("userID", userID),
+			attribute.Stringer("fileID", fileID),
+		),
+	)
+	defer span.End()
+
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(objectKey(userID, fileID)),
+	})
+	if err != nil {
+		return nil, tracing.AddErrorToSpan(span, fmt.Errorf("s3 get object: %w", err))
+	}
+
+	return out.Body, nil
+}
+
 func (s *Storage) Delete(ctx context.Context, userID, fileID uuid.UUID) error {
 	ctx, span := otel.Tracer("s3.Storage").Start(
 		ctx,

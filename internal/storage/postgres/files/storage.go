@@ -58,6 +58,35 @@ func (s *Storage) CreatePending(ctx context.Context, file domain.File) error {
 	return nil
 }
 
+func (s *Storage) GetByID(ctx context.Context, userID, fileID uuid.UUID) (domain.File, error) {
+	ctx, span := otel.Tracer("files.Storage").Start(
+		ctx,
+		"GetByID",
+		trace.WithAttributes(
+			attribute.Stringer("fileID", fileID),
+			attribute.Stringer("userID", userID),
+		),
+	)
+	defer span.End()
+
+	var file domain.File
+	err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
+		QueryRow(
+			ctx,
+			`SELECT id, user_id, note_id, file_name, size_bytes, mime_type, status, created_at
+			 FROM files
+			 WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL`,
+			userID, fileID,
+		).
+		Scan(&file.ID, &file.UserID, &file.NoteID, &file.FileName, &file.SizeBytes,
+			&file.MimeType, &file.Status, &file.CreatedAt)
+	if err != nil {
+		return domain.File{}, tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetByID: %w", err))
+	}
+
+	return file, nil
+}
+
 func (s *Storage) AttachToNote(ctx context.Context, userID, noteID uuid.UUID, fileIDs []uuid.UUID) (int64, error) {
 	ctx, span := otel.Tracer("files.Storage").Start(
 		ctx,

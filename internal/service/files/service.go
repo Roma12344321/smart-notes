@@ -26,10 +26,14 @@ type S3Client interface {
 	) error
 
 	Delete(ctx context.Context, userID, fileID uuid.UUID) error
+
+	DownloadStream(ctx context.Context, userID, fileID uuid.UUID) (io.ReadCloser, error)
 }
 
 type Storage interface {
 	CreatePending(ctx context.Context, file domain.File) error
+
+	GetByID(ctx context.Context, userID, fileID uuid.UUID) (domain.File, error)
 }
 
 type Service struct {
@@ -96,4 +100,32 @@ func (s *Service) Upload(
 	}
 
 	return fileID, nil
+}
+
+// Download — тело файла из S3 + метаданные из БД (для имени и Content-Type).
+func (s *Service) Download(
+	ctx context.Context,
+	userID, fileID uuid.UUID,
+) (domain.File, io.ReadCloser, error) {
+	ctx, span := otel.Tracer("files.Service").Start(
+		ctx,
+		"Download",
+		trace.WithAttributes(
+			attribute.Stringer("userID", userID),
+			attribute.Stringer("fileID", fileID),
+		),
+	)
+	defer span.End()
+
+	file, err := s.storage.GetByID(ctx, userID, fileID)
+	if err != nil {
+		return domain.File{}, nil, tracing.AddErrorToSpan(span, fmt.Errorf("get file: %w", err))
+	}
+
+	body, err := s.s3.DownloadStream(ctx, userID, fileID)
+	if err != nil {
+		return domain.File{}, nil, tracing.AddErrorToSpan(span, fmt.Errorf("s3 download: %w", err))
+	}
+
+	return file, body, nil
 }

@@ -7,13 +7,17 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"unicode/utf8"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/labstack/echo/v5"
 
 	"github.com/800-lbs/smart-notes/internal/config"
+	"github.com/800-lbs/smart-notes/internal/domain"
 	"github.com/800-lbs/smart-notes/internal/transport/http/common"
 )
 
@@ -38,6 +42,11 @@ type Service interface {
 		mimeType string,
 		reader io.Reader,
 	) (uuid.UUID, error)
+
+	Download(
+		ctx context.Context,
+		userID, fileID uuid.UUID,
+	) (domain.File, io.ReadCloser, error)
 }
 
 type Handler struct {
@@ -108,6 +117,45 @@ func (h *Handler) Upload(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, common.Response{Data: UploadResponse{FileID: fileID.String()}})
+}
+
+// Download отдаёт файл пользователя из объектного хранилища
+// @Summary      Скачать файл
+// @Description  Стримит файл по id; имя в Content-Disposition (UTF-8, RFC 5987)
+// @Tags         files
+// @Produce      octet-stream
+// @Param        id  path  string  true  "ID файла"
+// @Success      200  {file}  binary
+// @Failure      401  {object}  common.Response  "Не авторизован"
+// @Failure      404  {object}  common.Response  "Файл не найден"
+// @Failure      500  {object}  common.Response  "Внутренняя ошибка сервера"
+// @Security     BearerAuth
+// @Router       /api/v1/files/{id} [get]
+func (h *Handler) Download(c *echo.Context) error {
+	authCtx, err := common.AuthFromContext(c)
+	if err != nil {
+		return common.InternalServerError(err)
+	}
+
+	fileID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return common.BadRequestError(err)
+	}
+
+	file, body, err := h.service.Download(c.Request().Context(), authCtx.UserID, fileID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return echo.NewHTTPError(http.StatusNotFound, "file not found")
+	}
+	if err != nil {
+		return common.InternalServerError(err)
+	}
+	defer body.Close() //nolint:errcheck
+
+	resp := c.Response()
+	resp.Header().Set(echo.HeaderContentType, file.MimeType)
+	resp.Header().Set(echo.HeaderContentDisposition,
+		"inline; filename*=UTF-8''"+url.PathEscape(file.FileName))
+	return c.Stream(http.StatusOK, file.MimeType, body)
 }
 
 func validFileName(name string) (string, error) {

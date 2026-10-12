@@ -50,14 +50,15 @@ type labelResponse struct {
 }
 
 type NoteResponse struct {
-	ID          uuid.UUID       `json:"id"`
-	Name        string          `json:"name"`
-	FileIDs     []uuid.UUID     `json:"fileIDs"`
-	Text        string          `json:"text"`
-	Labels      []labelResponse `json:"labels"`
-	GraphStatus string          `json:"graphStatus"`
-	CreatedAt   time.Time       `json:"createdAt"`
-	UserID      uuid.UUID       `json:"userID"`
+	ID          uuid.UUID         `json:"id"`
+	Name        string            `json:"name"`
+	FileIDs     []uuid.UUID       `json:"fileIDs"`
+	Files       []domain.NoteFile `json:"files"`
+	Text        string            `json:"text"`
+	Labels      []labelResponse   `json:"labels"`
+	GraphStatus string            `json:"graphStatus"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	UserID      uuid.UUID         `json:"userID"`
 }
 
 func newNoteResponse(note domain.Note) NoteResponse {
@@ -65,6 +66,7 @@ func newNoteResponse(note domain.Note) NoteResponse {
 		ID:          note.ID,
 		Name:        note.Name,
 		FileIDs:     note.FileIDs,
+		Files:       note.Files,
 		Text:        note.Text,
 		Labels:      make([]labelResponse, 0, len(note.Labels)),
 		GraphStatus: string(note.GraphStatus),
