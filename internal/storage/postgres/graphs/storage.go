@@ -51,11 +51,12 @@ func (s *Storage) ReplaceNoteLabels(
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ReplaceNoteLabels delete: %w", err))
 	}
 
-	// graphiti может прислать одноимённые сущности в одном событии —
-	// дубль по (note_id, name) рушил бы весь батч и вешал ретрай
+	// два защитных кейса для консьюмера: дубли имён в одном событии
+	// (PK note_id+name) и событие по уже удалённой заметке (FK на notes)
 	const insertQuery = `
 		INSERT INTO note_labels(note_id, user_id, name, summary)
-		VALUES ($1, $2, $3, $4)
+		SELECT $1, $2, $3, $4
+		WHERE EXISTS (SELECT 1 FROM notes WHERE id = $1)
 		ON CONFLICT (note_id, name) DO NOTHING`
 
 	batch := &pgx.Batch{}
