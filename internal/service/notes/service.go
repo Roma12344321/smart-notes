@@ -17,6 +17,8 @@ import (
 type Storage interface {
 	CreateNote(ctx context.Context, note domain.Note) error
 	ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Note, error)
+	UpdateNote(ctx context.Context, note domain.Note) error
+	DeleteNote(ctx context.Context, userID, noteID uuid.UUID) error
 }
 
 type FileStorage interface {
@@ -123,4 +125,64 @@ func (s *Service) ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Not
 	}
 
 	return notes, nil
+}
+
+func (s *Service) UpdateNote(
+	ctx context.Context,
+	userID, noteID uuid.UUID,
+	name, text string,
+) (domain.Note, error) {
+	ctx, span := otel.Tracer("notes.Service").Start(
+		ctx,
+		"UpdateNote",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+		),
+	)
+	defer span.End()
+
+	note := domain.Note{
+		ID:        noteID,
+		UserID:    userID,
+		Name:      name,
+		Text:      text,
+		UpdatedAt: time.Now().UTC(),
+	}
+
+	err := s.txManager.Do(ctx, func(ctx context.Context) error {
+		if err := s.storage.UpdateNote(ctx, note); err != nil {
+			return fmt.Errorf("update note: %w", err)
+		}
+
+		// переобработка графа: графити дедупит по note:<id>
+		if err := s.publisher.PublishNoteCreated(ctx, note); err != nil {
+			return fmt.Errorf("publish notes updated: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return domain.Note{}, tracing.AddErrorToSpan(span, err)
+	}
+
+	return note, nil
+}
+
+func (s *Service) DeleteNote(ctx context.Context, userID, noteID uuid.UUID) error {
+	ctx, span := otel.Tracer("notes.Service").Start(
+		ctx,
+		"DeleteNote",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+		),
+	)
+	defer span.End()
+
+	if err := s.storage.DeleteNote(ctx, userID, noteID); err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("delete note: %w", err))
+	}
+
+	return nil
 }

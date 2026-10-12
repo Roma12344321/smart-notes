@@ -109,6 +109,8 @@ func (s *Server) Start(ctx context.Context, addr string, serverName string, shut
 	{
 		notesGroup.POST("", s.notesHandler.CreateNote)
 		notesGroup.GET("", s.notesHandler.ListNotes)
+		notesGroup.PATCH("/:noteID", s.notesHandler.UpdateNote)
+		notesGroup.DELETE("/:noteID", s.notesHandler.DeleteNote)
 	}
 
 	graphsGroup := apiV1Group.Group("/graphs", s.authMw.Middleware([]domain.Role{domain.RoleUser}))

@@ -97,3 +97,58 @@ func (s *Storage) ListNotes(ctx context.Context, userID uuid.UUID) ([]domain.Not
 
 	return notes, nil
 }
+
+func (s *Storage) UpdateNote(ctx context.Context, note domain.Note) error {
+	ctx, span := otel.Tracer("notes.Storage").Start(
+		ctx,
+		"UpdateNote",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", note.ID),
+			attribute.Stringer("userID", note.UserID),
+		),
+	)
+	defer span.End()
+
+	const query = `
+		UPDATE notes
+		SET name = $1, text = $2, graph_status = 'pending', updated_at = $3
+		WHERE id = $4 AND user_id = $5 AND deleted_at IS NULL`
+
+	tag, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Exec(
+		ctx, query, note.Name, note.Text, note.UpdatedAt, note.ID, note.UserID)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.UpdateNote: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return tracing.AddErrorToSpan(span, domain.ErrNoteNotFound)
+	}
+
+	return nil
+}
+
+func (s *Storage) DeleteNote(ctx context.Context, userID, noteID uuid.UUID) error {
+	ctx, span := otel.Tracer("notes.Storage").Start(
+		ctx,
+		"DeleteNote",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+		),
+	)
+	defer span.End()
+
+	const query = `
+		UPDATE notes
+		SET deleted_at = now(), updated_at = now()
+		WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`
+
+	tag, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).Exec(ctx, query, noteID, userID)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.DeleteNote: %w", err))
+	}
+	if tag.RowsAffected() == 0 {
+		return tracing.AddErrorToSpan(span, domain.ErrNoteNotFound)
+	}
+
+	return nil
+}

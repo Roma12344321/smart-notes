@@ -1,9 +1,12 @@
 package domain
 
 import (
+	"errors"
 	"time"
 	"uuid"
 )
+
+var ErrNoteNotFound = errors.New("note not found")
 
 type Note struct {
 	ID          uuid.UUID
