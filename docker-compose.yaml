@@ -41,7 +41,7 @@ services:
       - "traefik.http.routers.smart-notes.tls.certresolver=letsencrypt"
       - "traefik.http.services.smart-notes.loadbalancer.server.port=9090"
 
-      - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolalloworiginlist=https://myartifact.ru,https://app.myartifact.ru,https://web.telegram.org"
+      - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolalloworiginlist=https://myartifact.ru,https://app.myartifact.ru,https://web.telegram.org,https://t.me,null"
       - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolallowmethods=GET,POST,PUT,PATCH,DELETE,OPTIONS"
       - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolallowheaders=Content-Type,Authorization,Accept,Origin"
       - "traefik.http.middlewares.cors-smart-notes.headers.accesscontrolallowcredentials=true"
