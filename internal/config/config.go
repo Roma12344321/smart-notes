@@ -36,6 +36,10 @@ type Config struct {
 	JWTSecret        string        `envconfig:"JWT_SECRET" required:"true"`
 	TelegramBotToken string        `envconfig:"TELEGRAM_BOT_TOKEN" required:"true"`
 	InitDataMaxAge   time.Duration `envconfig:"INITDATA_MAX_AGE" default:"24h"`
+	Graphiti         struct {
+		URL     string        `envconfig:"GRAPHITI_URL" required:"true"`
+		Timeout time.Duration `envconfig:"GRAPHITI_TIMEOUT" default:"15s"`
+	}
 }
 
 type Logger struct {

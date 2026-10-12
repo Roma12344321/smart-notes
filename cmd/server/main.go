@@ -14,10 +14,12 @@ import (
 	"github.com/labstack/echo/v5"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/800-lbs/smart-notes/internal/clients/graphiti"
 	"github.com/800-lbs/smart-notes/internal/config"
 	"github.com/800-lbs/smart-notes/internal/jwt"
 	"github.com/800-lbs/smart-notes/internal/kafka"
 	notesPublisher "github.com/800-lbs/smart-notes/internal/kafka/publisher/notes"
+	agentService "github.com/800-lbs/smart-notes/internal/service/agent"
 	authService "github.com/800-lbs/smart-notes/internal/service/auth"
 	filesService "github.com/800-lbs/smart-notes/internal/service/files"
 	graphsService "github.com/800-lbs/smart-notes/internal/service/graphs"
@@ -25,6 +27,7 @@ import (
 	connManager "github.com/800-lbs/smart-notes/internal/storage/postgres/conn-manager"
 	filesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/files"
 	graphStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/graphs"
+	messagesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/messages"
 	notesStorage "github.com/800-lbs/smart-notes/internal/storage/postgres/notes"
 	oauthconnections "github.com/800-lbs/smart-notes/internal/storage/postgres/oauth-connections"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
@@ -32,6 +35,7 @@ import (
 	"github.com/800-lbs/smart-notes/internal/storage/s3"
 	"github.com/800-lbs/smart-notes/internal/tracing"
 	server "github.com/800-lbs/smart-notes/internal/transport/http"
+	agentHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/agent"
 	authHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/auth"
 	filesHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/files"
 	graphsHandler "github.com/800-lbs/smart-notes/internal/transport/http/handler/graphs"
@@ -95,10 +99,15 @@ func main() {
 	graphSt := graphStorage.New(connMng)
 	graphsSvc := graphsService.New(logger, graphSt, nil, txManager)
 
+	graphitiClient := graphiti.New(cfg.Graphiti.URL, cfg.Graphiti.Timeout)
+	messagesSt := messagesStorage.New(connMng)
+	agentSvc := agentService.New(logger, messagesSt, graphitiClient, txManager)
+
 	authHndlr := authHandler.New(authSvc)
 	filesHndlr := filesHandler.New(cfg, filesSvc)
 	notesHndlr := notesHandler.New(notesSvc)
 	graphsHndlr := graphsHandler.New(graphsSvc)
+	agentHndlr := agentHandler.New(agentSvc)
 
 	requestDump := middleware.NewRequestDump(logger)
 	authMw := middleware.NewAuthMiddleware(jwtManager)
@@ -108,6 +117,7 @@ func main() {
 		WithFilesHandler(filesHndlr).
 		WithNotesHandler(notesHndlr).
 		WithGraphsHandler(graphsHndlr).
+		WithAgentHandler(agentHndlr).
 		WithSwagger()
 
 	metricsServer := echo.New()
