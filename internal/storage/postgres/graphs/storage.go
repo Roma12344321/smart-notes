@@ -51,9 +51,12 @@ func (s *Storage) ReplaceNoteLabels(
 		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ReplaceNoteLabels delete: %w", err))
 	}
 
+	// graphiti может прислать одноимённые сущности в одном событии —
+	// дубль по (note_id, name) рушил бы весь батч и вешал ретрай
 	const insertQuery = `
 		INSERT INTO note_labels(note_id, user_id, name, summary)
-		VALUES ($1, $2, $3, $4)`
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (note_id, name) DO NOTHING`
 
 	batch := &pgx.Batch{}
 	for _, label := range labels {
