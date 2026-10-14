@@ -57,9 +57,9 @@ func main() {
 	deletedHandler := graphresults.NewDeletedHandler(graphSvc, logger)
 
 	router := kafkaTransport.NewRouter()
-	kafkaTransport.Register(router, cfg.TopicGraphResults, ingestedHandler, "NoteGraphIngested")
-	kafkaTransport.Register(router, cfg.TopicGraphResults, failedHandler, "NoteGraphFailed")
-	kafkaTransport.Register(router, cfg.TopicGraphResults, deletedHandler, "NoteGraphDeleted")
+	router.Register(cfg.TopicGraphResults, ingestedHandler, "NoteGraphIngested")
+	router.Register(cfg.TopicGraphResults, failedHandler, "NoteGraphFailed")
+	router.Register(cfg.TopicGraphResults, deletedHandler, "NoteGraphDeleted")
 
 	group, err := kafkaTransport.NewConsumerGroup(cfg)
 	if err != nil {
