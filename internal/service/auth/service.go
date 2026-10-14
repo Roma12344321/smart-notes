@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 	"uuid"
 
@@ -24,6 +25,7 @@ import (
 
 type Storage interface {
 	GetByUsername(ctx context.Context, username string) (domain.User, error)
+	UpdateUsername(ctx context.Context, userID uuid.UUID, username string) error
 	GetUserByOAuth(ctx context.Context, provider, providerUserID string) (domain.User, error)
 	CreateUser(ctx context.Context, user domain.User) error
 }
@@ -156,6 +158,16 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 
 	user, err := s.storage.GetUserByOAuth(ctx, domain.ProviderTelegram, providerUserID)
 	if err == nil {
+		// пользователь без @username создался как tg_<id>; если Telegram
+		// знает имя — дозаписываем его (конфликт имён не критичен)
+		if name := displayName(tgUser); name != "" && isFallbackUsername(user.Username) {
+			user.Username = name
+			if err := s.storage.UpdateUsername(ctx, user.ID, name); err != nil {
+				span.AddEvent("username update failed")
+				// оставляем tg_<id>, вход не ломаем
+			}
+		}
+
 		token, err := s.jwtManager.GenerateToken(user)
 		if err != nil {
 			return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", err))
@@ -170,8 +182,9 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 		return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("storage.GetUserByOAuth %w", err))
 	}
 
-	username := tgUser.Username
+	username := displayName(tgUser)
 	if username == "" {
+		// крайний случай: ни @username, ни имени — стабильный идентификатор
 		username = fmt.Sprintf("tg_%d", tgUser.ID)
 	}
 
@@ -242,4 +255,29 @@ func (s *Service) createUserWithConnection(ctx context.Context, user domain.User
 	}
 
 	return nil
+}
+
+// displayName — человекочитаемое имя из initData: @username, затем
+// «First Last». Пусто, если Telegram ничего не сообщил.
+func displayName(tgUser *telegram.User) string {
+	if u := strings.TrimSpace(tgUser.Username); u != "" {
+		return u
+	}
+	name := strings.TrimSpace(tgUser.FirstName)
+	if ln := strings.TrimSpace(tgUser.LastName); ln != "" {
+		if name == "" {
+			return ln
+		}
+		return name + " " + ln
+	}
+	return name
+}
+
+// isFallbackUsername — служебное имя вида tg_<число>.
+func isFallbackUsername(username string) bool {
+	if !strings.HasPrefix(username, "tg_") {
+		return false
+	}
+	_, err := strconv.Atoi(strings.TrimPrefix(username, "tg_"))
+	return err == nil
 }

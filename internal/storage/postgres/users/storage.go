@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"uuid"
 
 	"github.com/800-lbs/smart-notes/internal/domain"
 	txmanager "github.com/800-lbs/smart-notes/internal/storage/postgres/tx-manager"
@@ -100,5 +101,22 @@ func (s *Storage) CreateUser(ctx context.Context, user domain.User) error {
 		return domain.ErrUserAlreadyExists
 	}
 
+	return nil
+}
+
+// UpdateUsername переименовывает пользователя (например, tg_<id> ->
+// настоящее имя, когда оно стало известно). Конфликт имён отдаём наверх.
+func (s *Storage) UpdateUsername(ctx context.Context, userID uuid.UUID, username string) error {
+	ctx, span := otel.Tracer("users.Storage").Start(ctx, "UpdateUsername")
+	defer span.End()
+
+	tag, err := s.connManager.GetConn().Exec(ctx,
+		`UPDATE users SET username = $1 WHERE id = $2`, username, userID)
+	if err != nil {
+		return fmt.Errorf("update username: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrUserNotFound
+	}
 	return nil
 }

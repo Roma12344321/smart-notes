@@ -12,6 +12,7 @@ package mocks
 import (
 	context "context"
 	reflect "reflect"
+	"uuid"
 
 	domain "github.com/800-lbs/smart-notes/internal/domain"
 	gomock "go.uber.org/mock/gomock"
@@ -52,6 +53,20 @@ func (m *MockStorage) CreateUser(ctx context.Context, user domain.User) error {
 func (mr *MockStorageMockRecorder) CreateUser(ctx, user any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateUser", reflect.TypeOf((*MockStorage)(nil).CreateUser), ctx, user)
+}
+
+// UpdateUsername mocks base method.
+func (m *MockStorage) UpdateUsername(ctx context.Context, userID uuid.UUID, username string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateUsername", ctx, userID, username)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateUsername indicates an expected call of UpdateUsername.
+func (mr *MockStorageMockRecorder) UpdateUsername(ctx, userID, username any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateUsername", reflect.TypeOf((*MockStorage)(nil).UpdateUsername), ctx, userID, username)
 }
 
 // GetByUsername mocks base method.
