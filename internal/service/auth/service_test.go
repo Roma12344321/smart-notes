@@ -165,6 +165,11 @@ func TestLoginByTelegram(t *testing.T) {
 					GetUserByOAuth(gomock.Any(), domain.ProviderTelegram, fmt.Sprint(tgUserID)).
 					Return(domain.User{}, domain.ErrUserNotFound)
 
+				// удочерение ищет легаси-аккаунт по @username — сирот нет
+				storage.EXPECT().
+					FindOAuthlessByUsername(gomock.Any(), "alice").
+					Return(nil, nil)
+
 				txManager.EXPECT().
 					Do(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(ctx context.Context, fn func(context.Context) error) error {

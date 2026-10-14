@@ -120,3 +120,26 @@ func (s *Storage) UpdateUsername(ctx context.Context, userID uuid.UUID, username
 	}
 	return nil
 }
+
+// FindOAuthlessByUsername ищет пользователя с точным именем, у которого
+// нет ни одной oauth-связки (легаси-аккаунт до включения Telegram-входа).
+func (s *Storage) FindOAuthlessByUsername(ctx context.Context, username string) (*domain.User, error) {
+	ctx, span := otel.Tracer("users.Storage").Start(ctx, "FindOAuthlessByUsername")
+	defer span.End()
+
+	rows := s.connManager.GetConn().QueryRow(ctx,
+		`SELECT u.id, u.username, u.role, u.created_at
+		 FROM users u
+		 WHERE u.username = $1
+		   AND NOT EXISTS (SELECT 1 FROM oauth_connections c WHERE c.user_id = u.id)`,
+		username)
+
+	var user domain.User
+	if err := rows.Scan(&user.ID, &user.Username, &user.Role, &user.CreatedAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("find oauth-less by username: %w", err)
+	}
+	return &user, nil
+}

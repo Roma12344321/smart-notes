@@ -69,6 +69,21 @@ func (mr *MockStorageMockRecorder) UpdateUsername(ctx, userID, username any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateUsername", reflect.TypeOf((*MockStorage)(nil).UpdateUsername), ctx, userID, username)
 }
 
+// FindOAuthlessByUsername mocks base method.
+func (m *MockStorage) FindOAuthlessByUsername(ctx context.Context, username string) (*domain.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindOAuthlessByUsername", ctx, username)
+	ret0, _ := ret[0].(*domain.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindOAuthlessByUsername indicates an expected call of FindOAuthlessByUsername.
+func (mr *MockStorageMockRecorder) FindOAuthlessByUsername(ctx, username any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindOAuthlessByUsername", reflect.TypeOf((*MockStorage)(nil).FindOAuthlessByUsername), ctx, username)
+}
+
 // GetByUsername mocks base method.
 func (m *MockStorage) GetByUsername(ctx context.Context, username string) (domain.User, error) {
 	m.ctrl.T.Helper()

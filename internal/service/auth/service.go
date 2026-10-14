@@ -28,6 +28,9 @@ type Storage interface {
 	UpdateUsername(ctx context.Context, userID uuid.UUID, username string) error
 	GetUserByOAuth(ctx context.Context, provider, providerUserID string) (domain.User, error)
 	CreateUser(ctx context.Context, user domain.User) error
+	// FindOAuthlessByUsername — аккаунт без oauth-связок с точным именем
+	// (кандидат на удочерение при первом Telegram-входе)
+	FindOAuthlessByUsername(ctx context.Context, username string) (*domain.User, error)
 }
 
 type OAuthStorage interface {
@@ -186,6 +189,31 @@ func (s *Service) LoginByTelegram(ctx context.Context, initData string) (Telegra
 	if username == "" {
 		// крайний случай: ни @username, ни имени — стабильный идентификатор
 		username = fmt.Sprintf("tg_%d", tgUser.ID)
+	}
+
+	// Удочерение: аккаунты, созданные до включения Telegram-входа, не имеют
+	// oauth-связки — вход вместо создания дубликата привязывает такого
+	// пользователя по точному совпадению @username (initData подписан
+	// Telegram, нику можно верить).
+	if tgUser.Username != "" {
+		if adopted, err := s.storage.FindOAuthlessByUsername(ctx, tgUser.Username); err == nil && adopted != nil {
+			connection := domain.Connection{
+				UserID:         adopted.ID,
+				Provider:       domain.ProviderTelegram,
+				ProviderUserID: providerUserID,
+				CreatedAt:      time.Now(),
+			}
+			if err := s.oauthStorage.CreateConnection(ctx, connection); err == nil {
+				span.AddEvent("adopted oauth-less user by username")
+				user = *adopted
+				token, terr := s.jwtManager.GenerateToken(user)
+				if terr != nil {
+					return TelegramLoginResult{}, tracing.AddErrorToSpan(span, fmt.Errorf("generate token: %w", terr))
+				}
+				s.record(ctx, user.ID, events.EventAppOpened, map[string]any{events.PropVia: domain.ProviderTelegram})
+				return TelegramLoginResult{Token: token, User: user, TelegramUser: tgUser}, nil
+			}
+		}
 	}
 
 	user = domain.User{
