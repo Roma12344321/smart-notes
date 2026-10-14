@@ -23,6 +23,7 @@ type Storage interface {
 	UpsertFacts(ctx context.Context, userID uuid.UUID, facts []domain.GraphFact) error
 	SetGraphStatus(ctx context.Context, userID, noteID uuid.UUID, status domain.GraphStatus) error
 	ApplySuggestedTitle(ctx context.Context, userID, noteID uuid.UUID, title string) error
+	DeleteNoteGraph(ctx context.Context, userID, noteID uuid.UUID, entities, facts []uuid.UUID) error
 	ListEntities(ctx context.Context, userID uuid.UUID) ([]domain.GraphEntity, error)
 	ListFacts(ctx context.Context, userID uuid.UUID) ([]domain.GraphFact, error)
 }
@@ -109,6 +110,28 @@ func (s *Service) Ingested(ctx context.Context, event domain.NoteGraphIngested) 
 				Msg("publish Ingested event to centrifugo")
 		}
 	}(context.WithoutCancel(ctx))
+
+	return nil
+}
+
+func (s *Service) Deleted(ctx context.Context, event domain.NoteGraphDeleted) error {
+	ctx, span := otel.Tracer("graphs.Service").Start(
+		ctx,
+		"Deleted",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", event.NoteID),
+			attribute.Stringer("userID", event.UserID),
+		),
+	)
+	defer span.End()
+
+	err := s.txManager.Do(ctx, func(ctx context.Context) error {
+		return s.storage.DeleteNoteGraph(ctx, event.UserID, event.NoteID,
+			event.RemovedEntities, event.RemovedFacts)
+	})
+	if err != nil {
+		return tracing.AddErrorToSpan(span, err)
+	}
 
 	return nil
 }

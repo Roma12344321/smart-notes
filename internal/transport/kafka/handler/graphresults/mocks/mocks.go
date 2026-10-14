@@ -41,6 +41,20 @@ func (m *MockService) EXPECT() *MockServiceMockRecorder {
 	return m.recorder
 }
 
+// Deleted mocks base method.
+func (m *MockService) Deleted(ctx context.Context, event domain.NoteGraphDeleted) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Deleted", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Deleted indicates an expected call of Deleted.
+func (mr *MockServiceMockRecorder) Deleted(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Deleted", reflect.TypeOf((*MockService)(nil).Deleted), ctx, event)
+}
+
 // Failed mocks base method.
 func (m *MockService) Failed(ctx context.Context, event domain.NoteGraphFailed) error {
 	m.ctrl.T.Helper()

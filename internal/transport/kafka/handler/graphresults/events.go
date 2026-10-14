@@ -47,6 +47,22 @@ type noteGraphIngested struct {
 	} `json:"graphDelta"`
 }
 
+type noteGraphDeleted struct {
+	NoteID          uuid.UUID   `json:"noteID"`
+	UserID          uuid.UUID   `json:"userID"`
+	RemovedEntities []uuid.UUID `json:"removedEntities"`
+	RemovedFacts    []uuid.UUID `json:"removedFacts"`
+}
+
+func (e noteGraphDeleted) toDomain() domain.NoteGraphDeleted {
+	return domain.NoteGraphDeleted{
+		NoteID:          e.NoteID,
+		UserID:          e.UserID,
+		RemovedEntities: e.RemovedEntities,
+		RemovedFacts:    e.RemovedFacts,
+	}
+}
+
 type noteGraphFailed struct {
 	NoteID    uuid.UUID `json:"noteID"`
 	UserID    uuid.UUID `json:"userID"`

@@ -18,6 +18,7 @@ import (
 type Service interface {
 	Ingested(ctx context.Context, event domain.NoteGraphIngested) error
 	Failed(ctx context.Context, event domain.NoteGraphFailed) error
+	Deleted(ctx context.Context, event domain.NoteGraphDeleted) error
 }
 
 type IngestedHandler struct {
@@ -88,6 +89,42 @@ func (h *FailedHandler) Handle(ctx context.Context, event noteGraphFailed) error
 		Str("userID", event.UserID.String()).
 		Str("errorType", event.ErrorType).
 		Msg("graph failed event handled")
+
+	return nil
+}
+
+type DeletedHandler struct {
+	service Service
+	logger  zerolog.Logger
+}
+
+func NewDeletedHandler(service Service, logger zerolog.Logger) *DeletedHandler {
+	return &DeletedHandler{
+		service: service,
+		logger:  logger.With().Str("module", "graph-results-deleted-handler").Logger(),
+	}
+}
+
+func (h *DeletedHandler) Handle(ctx context.Context, event noteGraphDeleted) error {
+	ctx, span := otel.Tracer("graphresults.DeletedHandler").Start(
+		ctx,
+		"Handle",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", event.NoteID),
+			attribute.Stringer("userID", event.UserID),
+		),
+	)
+	defer span.End()
+
+	if err := h.service.Deleted(ctx, event.toDomain()); err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("handle deleted event: %w", err))
+	}
+
+	h.logger.Debug().
+		Str("noteID", event.NoteID.String()).
+		Int("removedEntities", len(event.RemovedEntities)).
+		Int("removedFacts", len(event.RemovedFacts)).
+		Msg("graph deleted event handled")
 
 	return nil
 }

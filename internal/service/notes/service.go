@@ -28,6 +28,7 @@ type FileStorage interface {
 
 type EventPublisher interface {
 	PublishNoteCreated(ctx context.Context, note domain.Note) error
+	PublishNoteDeleted(ctx context.Context, userID, noteID uuid.UUID) error
 }
 
 type TxManager interface {
@@ -201,6 +202,11 @@ func (s *Service) DeleteNote(ctx context.Context, userID, noteID uuid.UUID) erro
 	if err := s.storage.DeleteNote(ctx, userID, noteID); err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("delete note: %w", err))
 	}
+
+	// событие удаления — best-effort: заметка уже удалена, фейл паблиша
+	// не должен ломать ответ пользователю (graphiti дочистит при ретрае
+	// из очереди мёртвых писем/ручной переотправке)
+	_ = s.publisher.PublishNoteDeleted(ctx, userID, noteID)
 
 	return nil
 }

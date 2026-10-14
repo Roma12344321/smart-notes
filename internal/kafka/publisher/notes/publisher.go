@@ -16,6 +16,7 @@ import (
 
 const (
 	eventTypeNoteCreated = "CreateNote"
+	eventTypeNoteDeleted = "DeleteNote"
 	schemaVersion        = 1
 )
 
@@ -61,6 +62,31 @@ func (p *Publisher) PublishNoteCreated(ctx context.Context, note domain.Note) er
 	)
 	if err != nil {
 		return tracing.AddErrorToSpan(span, fmt.Errorf("publish notes created event: %w", err))
+	}
+
+	return nil
+}
+
+type noteDeletedEvent struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userID"`
+}
+
+func (p *Publisher) PublishNoteDeleted(ctx context.Context, userID, noteID uuid.UUID) error {
+	ctx, span := otel.Tracer("notes.Publisher").Start(ctx, "PublishNoteDeleted")
+	defer span.End()
+
+	err := p.producer.PublishEvent(
+		ctx,
+		p.topic,
+		userID.String(),
+		eventTypeNoteDeleted,
+		noteID.String(),
+		schemaVersion,
+		noteDeletedEvent{ID: noteID, UserID: userID},
+	)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("publish notes deleted event: %w", err))
 	}
 
 	return nil

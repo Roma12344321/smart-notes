@@ -55,6 +55,13 @@ type NoteGraphIngested struct {
 	}
 }
 
+type NoteGraphDeleted struct {
+	NoteID          uuid.UUID
+	UserID          uuid.UUID
+	RemovedEntities []uuid.UUID
+	RemovedFacts    []uuid.UUID
+}
+
 type NoteGraphFailed struct {
 	NoteID    uuid.UUID
 	UserID    uuid.UUID

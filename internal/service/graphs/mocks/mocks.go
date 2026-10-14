@@ -114,6 +114,20 @@ func (mr *MockStorageMockRecorder) ApplySuggestedTitle(ctx, userID, noteID, titl
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplySuggestedTitle", reflect.TypeOf((*MockStorage)(nil).ApplySuggestedTitle), ctx, userID, noteID, title)
 }
 
+// DeleteNoteGraph mocks base method.
+func (m *MockStorage) DeleteNoteGraph(ctx context.Context, userID, noteID uuid.UUID, entities, facts []uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteNoteGraph", ctx, userID, noteID, entities, facts)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteNoteGraph indicates an expected call of DeleteNoteGraph.
+func (mr *MockStorageMockRecorder) DeleteNoteGraph(ctx, userID, noteID, entities, facts any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteNoteGraph", reflect.TypeOf((*MockStorage)(nil).DeleteNoteGraph), ctx, userID, noteID, entities, facts)
+}
+
 // UpsertEntities mocks base method.
 func (m *MockStorage) UpsertEntities(ctx context.Context, userID uuid.UUID, entities []domain.GraphEntity) error {
 	m.ctrl.T.Helper()

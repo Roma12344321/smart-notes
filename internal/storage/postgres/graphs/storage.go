@@ -262,3 +262,47 @@ func (s *Storage) ApplySuggestedTitle(
 
 	return nil
 }
+
+// DeleteNoteGraph чистит материализованный граф заметки: лейблы заметки,
+// факты и сущности по спискам uuid от graphiti (NoteGraphDeleted).
+func (s *Storage) DeleteNoteGraph(
+	ctx context.Context,
+	userID, noteID uuid.UUID,
+	entities, facts []uuid.UUID,
+) error {
+	ctx, span := otel.Tracer("graphs.Storage").Start(
+		ctx,
+		"DeleteNoteGraph",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+			attribute.Int("entities", len(entities)),
+			attribute.Int("facts", len(facts)),
+		),
+	)
+	defer span.End()
+
+	q := txmanager.GetQuerier(ctx, s.connManager.GetConn())
+
+	if _, err := q.Exec(ctx,
+		`DELETE FROM note_labels WHERE user_id = $1 AND note_id = $2`,
+		userID, noteID); err != nil {
+		return fmt.Errorf("delete note labels: %w", err)
+	}
+	if len(facts) > 0 {
+		if _, err := q.Exec(ctx,
+			`DELETE FROM graph_facts WHERE user_id = $1 AND uuid = ANY($2)`,
+			userID, facts); err != nil {
+			return fmt.Errorf("delete graph facts: %w", err)
+		}
+	}
+	if len(entities) > 0 {
+		if _, err := q.Exec(ctx,
+			`DELETE FROM graph_entities WHERE user_id = $1 AND uuid = ANY($2)`,
+			userID, entities); err != nil {
+			return fmt.Errorf("delete graph entities: %w", err)
+		}
+	}
+
+	return nil
+}
