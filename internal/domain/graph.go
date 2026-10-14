@@ -42,7 +42,10 @@ type GraphFact struct {
 type NoteGraphIngested struct {
 	NoteID uuid.UUID
 	UserID uuid.UUID
-	Note   struct {
+	// SuggestedTitle — заголовок от graphiti для заметки без названия
+	// (nil = заметка пришла с настоящим именем)
+	SuggestedTitle *string
+	Note           struct {
 		Entities []NoteEntity
 		Facts    []NoteFact
 	}

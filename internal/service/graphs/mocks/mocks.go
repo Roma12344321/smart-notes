@@ -100,6 +100,20 @@ func (mr *MockStorageMockRecorder) SetGraphStatus(ctx, userID, noteID, status an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetGraphStatus", reflect.TypeOf((*MockStorage)(nil).SetGraphStatus), ctx, userID, noteID, status)
 }
 
+// ApplySuggestedTitle mocks base method.
+func (m *MockStorage) ApplySuggestedTitle(ctx context.Context, userID, noteID uuid.UUID, title string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApplySuggestedTitle", ctx, userID, noteID, title)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ApplySuggestedTitle indicates an expected call of ApplySuggestedTitle.
+func (mr *MockStorageMockRecorder) ApplySuggestedTitle(ctx, userID, noteID, title any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplySuggestedTitle", reflect.TypeOf((*MockStorage)(nil).ApplySuggestedTitle), ctx, userID, noteID, title)
+}
+
 // UpsertEntities mocks base method.
 func (m *MockStorage) UpsertEntities(ctx context.Context, userID uuid.UUID, entities []domain.GraphEntity) error {
 	m.ctrl.T.Helper()

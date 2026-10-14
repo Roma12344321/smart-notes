@@ -231,3 +231,34 @@ func (s *Storage) SetGraphStatus(
 
 	return nil
 }
+
+// ApplySuggestedTitle обновляет имя заметки заголовком от graphiti.
+// WHERE по дефолтному имени: настоящие названия пользователя не трогаем,
+// 0 затронутых строк — норма (заметка названа вручную).
+func (s *Storage) ApplySuggestedTitle(
+	ctx context.Context,
+	userID, noteID uuid.UUID,
+	title string,
+) error {
+	ctx, span := otel.Tracer("graphs.Storage").Start(
+		ctx,
+		"ApplySuggestedTitle",
+		trace.WithAttributes(
+			attribute.Stringer("noteID", noteID),
+			attribute.Stringer("userID", userID),
+		),
+	)
+	defer span.End()
+
+	const query = `
+		UPDATE notes SET name = $1, updated_at = now()
+		WHERE id = $2 AND user_id = $3 AND name = 'Без названия'`
+
+	_, err := txmanager.GetQuerier(ctx, s.connManager.GetConn()).
+		Exec(ctx, query, title, noteID, userID)
+	if err != nil {
+		return tracing.AddErrorToSpan(span, fmt.Errorf("storage.ApplySuggestedTitle: %w", err))
+	}
+
+	return nil
+}

@@ -22,6 +22,7 @@ type Storage interface {
 	UpsertEntities(ctx context.Context, userID uuid.UUID, entities []domain.GraphEntity) error
 	UpsertFacts(ctx context.Context, userID uuid.UUID, facts []domain.GraphFact) error
 	SetGraphStatus(ctx context.Context, userID, noteID uuid.UUID, status domain.GraphStatus) error
+	ApplySuggestedTitle(ctx context.Context, userID, noteID uuid.UUID, title string) error
 	ListEntities(ctx context.Context, userID uuid.UUID) ([]domain.GraphEntity, error)
 	ListFacts(ctx context.Context, userID uuid.UUID) ([]domain.GraphFact, error)
 }
@@ -81,6 +82,14 @@ func (s *Service) Ingested(ctx context.Context, event domain.NoteGraphIngested) 
 
 		if err := s.storage.SetGraphStatus(ctx, event.UserID, event.NoteID, domain.GraphStatusProcessed); err != nil {
 			return fmt.Errorf("set graph status: %w", err)
+		}
+
+		// Заголовок от graphiti: применяем только к заметкам с дефолтным
+		// именем (настоящие названия не затираем); 0 строк — норма.
+		if event.SuggestedTitle != nil && *event.SuggestedTitle != "" {
+			if err := s.storage.ApplySuggestedTitle(ctx, event.UserID, event.NoteID, *event.SuggestedTitle); err != nil {
+				return fmt.Errorf("apply suggested title: %w", err)
+			}
 		}
 
 		return nil

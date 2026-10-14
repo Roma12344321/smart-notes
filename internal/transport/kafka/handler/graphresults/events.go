@@ -34,9 +34,10 @@ type deltaFact struct {
 }
 
 type noteGraphIngested struct {
-	NoteID uuid.UUID `json:"noteID"`
-	UserID uuid.UUID `json:"userID"`
-	Note   struct {
+	NoteID         uuid.UUID `json:"noteID"`
+	UserID         uuid.UUID `json:"userID"`
+	SuggestedTitle *string   `json:"suggestedTitle"`
+	Note           struct {
 		Entities []noteEntity `json:"entities"`
 		Facts    []noteFact   `json:"facts"`
 	} `json:"note"`
@@ -55,8 +56,9 @@ type noteGraphFailed struct {
 
 func (e noteGraphIngested) toDomain() domain.NoteGraphIngested {
 	event := domain.NoteGraphIngested{
-		NoteID: e.NoteID,
-		UserID: e.UserID,
+		NoteID:         e.NoteID,
+		UserID:         e.UserID,
+		SuggestedTitle: e.SuggestedTitle,
 	}
 
 	for _, entity := range e.Note.Entities {
